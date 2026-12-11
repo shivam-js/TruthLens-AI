@@ -32,6 +32,10 @@ const TRUSTED_SOURCES = [
   { domain: "aljazeera.com", sourceType: "Established news publisher" },
   { domain: "nytimes.com", sourceType: "Established news publisher" },
   { domain: "washingtonpost.com", sourceType: "Established news publisher" },
+  { domain: "indianexpress.com", sourceType: "Established news publisher" },
+  { domain: "hindustantimes.com", sourceType: "Established news publisher" },
+  { domain: "usnews.com", sourceType: "Established news publisher" },
+  { domain: "ck12.org", sourceType: "Established educational publisher" },
   { domain: "nature.com", sourceType: "Established science publisher" },
   { domain: "science.org", sourceType: "Established science publisher" },
   { domain: "britannica.com", sourceType: "Established reference publisher" },
@@ -40,6 +44,7 @@ const TRUSTED_SOURCES = [
 ];
 
 const MAX_SOURCES = 6;
+const MAX_CANDIDATES = 8;
 
 export const classifyTrustedSource = (url) => {
   try {
@@ -90,6 +95,8 @@ export const normalizeTrustedResults = (results = []) => {
       title: item.title,
       snippet: item.snippet,
       link: item.link,
+      date: item.date || "",
+      approved: true,
       ...source,
     });
 
@@ -97,6 +104,42 @@ export const normalizeTrustedResults = (results = []) => {
   }
 
   return trustedResults;
+};
+
+export const normalizeCandidateResults = (results = []) => {
+  const seenLinks = new Set();
+  const candidates = [];
+
+  for (const item of results) {
+    if (!item?.title || !item?.snippet || !item?.link) continue;
+
+    let parsedUrl;
+    try {
+      parsedUrl = new URL(item.link);
+    } catch {
+      continue;
+    }
+
+    if (parsedUrl.protocol !== "https:" || seenLinks.has(item.link)) continue;
+    seenLinks.add(item.link);
+
+    const source = classifyTrustedSource(item.link);
+    candidates.push({
+      id: `C${candidates.length + 1}`,
+      title: item.title,
+      snippet: item.snippet,
+      link: item.link,
+      date: item.date || "",
+      domain: source?.domain || parsedUrl.hostname.toLowerCase(),
+      publisherDomain: source?.publisherDomain || parsedUrl.hostname.toLowerCase(),
+      sourceType: source?.sourceType || "Not in approved source list",
+      approved: Boolean(source),
+    });
+
+    if (candidates.length === MAX_CANDIDATES) break;
+  }
+
+  return candidates;
 };
 
 export const searchWebForClaim = async (claim) => {
@@ -114,5 +157,10 @@ export const searchWebForClaim = async (claim) => {
     },
   });
 
-  return normalizeTrustedResults(response.data.organic_results);
+  const organicResults = response.data.organic_results || [];
+
+  return {
+    trustedSources: normalizeTrustedResults(organicResults),
+    candidates: normalizeCandidateResults(organicResults),
+  };
 };

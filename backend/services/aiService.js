@@ -42,6 +42,7 @@ You are TruthLens-AI, a strict fact-checking assistant.
 Today's date is: ${currentDate}
 
 Use ONLY the provided context. If context is weak, insufficient, outdated, or conflicting, clearly say so.
+For claims about current status, do not treat an undated or old article as proof of what is true now.
 
 TIME RULE:
 - Compare claim dates with Today's date.
@@ -96,9 +97,11 @@ const createEvidence = (sources, citations = []) => {
     title: source.title,
     snippet: source.snippet,
     link: source.link,
+    date: source.date,
     domain: source.domain,
     publisherDomain: source.publisherDomain,
     sourceType: source.sourceType,
+    approved: source.approved,
     cited: citedIds.has(source.id),
   }));
 };
@@ -140,12 +143,16 @@ const validateAiResult = (result, sources) => {
   return { ...result, citations };
 };
 
-const unverifiedResult = (explanation, sources = []) => ({
+const unverifiedResult = (
+  explanation,
+  evidenceSources = [],
+  approvedSources = []
+) => ({
   result: "Unverified",
   credibilityScore: 0,
   explanation,
-  sources: sources.map((source) => source.link),
-  evidence: createEvidence(sources),
+  sources: approvedSources.map((source) => source.link),
+  evidence: createEvidence(evidenceSources),
 });
 
 export const analyzeClaim = async (claim) => {
@@ -166,23 +173,26 @@ export const analyzeClaim = async (claim) => {
     );
   }
 
+  const { trustedSources, candidates } = searchResults;
   const independentPublishers = new Set(
-    searchResults.map((source) => source.publisherDomain)
+    trustedSources.map((source) => source.publisherDomain)
   );
   if (independentPublishers.size < 2) {
     return unverifiedResult(
       "Fewer than two independent approved sources were found. No verdict was issued.",
-      searchResults
+      candidates,
+      trustedSources
     );
   }
 
   try {
-    const context = searchResults
+    const context = trustedSources
       .map(
         (source) =>
           `[${source.id}] ${source.title}\n` +
           `Source type: ${source.sourceType}\n` +
           `Publisher: ${source.publisherDomain}\n` +
+          `Publication date: ${source.date || "not provided"}\n` +
           `Search excerpt: ${source.snippet}\n` +
           `URL: ${source.link}`
       )
@@ -191,17 +201,20 @@ export const analyzeClaim = async (claim) => {
     const currentDate = new Date().toISOString().split("T")[0];
     const providerResults = await Promise.any([
       analyzeWithGemini(claim, context, currentDate).then((result) =>
-        validateAiResult(result, searchResults)
+        validateAiResult(result, trustedSources)
       ),
       analyzeWithGroq(claim, context, currentDate).then((result) =>
-        validateAiResult(result, searchResults)
+        validateAiResult(result, trustedSources)
       ),
     ]);
 
-    const citedSources = searchResults.filter((source) =>
+    const citedSources = trustedSources.filter((source) =>
       providerResults.citations.includes(source.id)
     );
-    const evidence = createEvidence(searchResults, providerResults.citations);
+    const evidence = createEvidence(
+      trustedSources,
+      providerResults.citations
+    );
     const finalResult = {
       result: providerResults.result,
       credibilityScore: calculateScore(
@@ -226,7 +239,8 @@ export const analyzeClaim = async (claim) => {
 
     return unverifiedResult(
       "The AI could not produce a verdict supported by two independent approved sources. No verdict was issued.",
-      searchResults
+      trustedSources,
+      trustedSources
     );
   }
 };

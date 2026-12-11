@@ -3,6 +3,14 @@ import "./App.css";
 
 const API_BASE_URL = "https://truthlens-ai-backend-vs64.onrender.com";
 
+const getHostname = (url) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+};
+
 const parseAnalysisExplanation = (explanation) => {
   try {
     return JSON.parse(explanation);
@@ -234,18 +242,28 @@ function App() {
   };
 
   const renderSources = (sources, evidence = []) => {
-    const entries =
-      Array.isArray(evidence) && evidence.length > 0
-        ? evidence
-        : (Array.isArray(sources) ? sources : []).map((source) => ({
+    const hasEvidence = Array.isArray(evidence) && evidence.length > 0;
+    const entries = hasEvidence
+      ? evidence
+      : (Array.isArray(sources) ? sources : []).map((source, index) => {
+          const domain = getHostname(source);
+          return {
             link: source,
-          }));
+            title: domain || `Source ${index + 1}`,
+            domain,
+            sourceType: "Historical link · not rechecked",
+          };
+        });
 
     if (entries.length === 0) return null;
 
     return (
       <div>
-        <strong>Evidence sources:</strong>
+        <strong>
+          {hasEvidence
+            ? "Evidence sources:"
+            : "Historical links (not rechecked):"}
+        </strong>
         <ol className="evidence-list">
           {entries.map((source, index) => {
             const link = typeof source === "string" ? source : source.link;
@@ -259,7 +277,12 @@ function App() {
                 {(source.domain || source.sourceType || source.cited !== undefined) && (
                   <small>
                     {source.domain || source.publisherDomain}
-                    {source.sourceType ? ` · ${source.sourceType}` : ""}
+                    {source.approved === false
+                      ? " · Not approved; not used for verdict"
+                      : source.sourceType
+                      ? ` · ${source.sourceType}`
+                      : ""}
+                    {source.date ? ` · ${source.date}` : ""}
                     {source.cited === true ? " · Cited in verdict" : ""}
                     {source.cited === false ? " · Reviewed, not cited" : ""}
                   </small>

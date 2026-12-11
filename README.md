@@ -47,7 +47,7 @@ Backend API: (https://truthlens-ai-backend-vs64.onrender.com)
 - OCR-based text extraction
 - AI verification pipeline
 - File parsing for PDF/DOCX analysis
-- Strict evidence mode accepts only approved official, fact-checking, and established publisher domains. Verdicts require citations from at least two distinct publishers; otherwise the result is Unverified.
+- Verdicts use only approved official, fact-checking, and established publisher domains, with citations from at least two distinct publishers. If that evidence threshold is not met, the result is Unverified; other search candidates may be shown but are clearly marked as not approved and not used for the verdict.
 - Source approval and independent corroboration improve reliability but cannot guarantee that a claim or source is always correct.
 - Retrieval Augmented Generation (RAG)
 - LLM APIs

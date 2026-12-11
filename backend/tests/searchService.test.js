@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   classifyTrustedSource,
+  normalizeCandidateResults,
   normalizeTrustedResults,
 } from "../services/searchService.js";
 
@@ -69,4 +70,26 @@ test("Indian government sources are grouped by their distinct publisher", () => 
 
   assert.equal(source.publisherDomain, "pib.gov.in");
   assert.equal(source.sourceType, "Government source");
+});
+
+test("search candidates remain visible but are marked unapproved", () => {
+  const candidates = normalizeCandidateResults([
+    {
+      title: "News report",
+      snippet: "A report from an approved Indian publisher.",
+      link: "https://indianexpress.com/article/example",
+      date: "Dec 11, 2026",
+    },
+    {
+      title: "Forum post",
+      snippet: "A candidate that should not support a verdict.",
+      link: "https://example-forum.com/post",
+    },
+  ]);
+
+  assert.equal(candidates[0].approved, true);
+  assert.equal(candidates[0].publisherDomain, "indianexpress.com");
+  assert.equal(candidates[0].date, "Dec 11, 2026");
+  assert.equal(candidates[1].approved, false);
+  assert.equal(candidates[1].sourceType, "Not in approved source list");
 });
