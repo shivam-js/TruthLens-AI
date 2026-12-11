@@ -66,7 +66,7 @@ Return ONLY valid JSON:
 `;
 
   const response = await ai.models.generateContent({
-    model: "gemini-2.0-flash",
+    model: "gemini-3.5-flash-lite",
     contents: prompt,
     config: {
       temperature: 0.1,
@@ -116,17 +116,20 @@ export const analyzeClaim = async (claim) => {
     cache.set(normalizedClaim, finalResult);
     return finalResult;
   } catch (error) {
-    console.error("All AI providers failed:", error.message);
+    const providerErrors = error.errors?.map(
+      (providerError) => `${providerError.name}: ${providerError.message}`
+    );
+    console.error(
+      "All AI providers failed:",
+      providerErrors?.join("; ") || error.message
+    );
 
-    const finalResult = {
+    return {
       result: "Misleading",
       credibilityScore: 0,
       explanation:
         "AI verification is temporarily unavailable. Please try again later.",
       sources: [],
     };
-
-    cache.set(normalizedClaim, finalResult);
-    return finalResult;
   }
 };
