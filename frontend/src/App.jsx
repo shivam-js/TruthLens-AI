@@ -3,6 +3,25 @@ import "./App.css";
 
 const API_BASE_URL = "https://truthlens-ai-backend-vs64.onrender.com";
 
+const parseAnalysisExplanation = (explanation) => {
+  try {
+    return JSON.parse(explanation);
+  } catch {
+    return null;
+  }
+};
+
+const getNews = async (signal) => {
+  const response = await fetch(`${API_BASE_URL}/api/news`, { signal });
+  const data = await response.json();
+
+  if (!response.ok || !data.success) {
+    throw new Error(data.message || "Failed to fetch saved claims.");
+  }
+
+  return data.data;
+};
+
 function App() {
   const [claim, setClaim] = useState("");
   const [message, setMessage] = useState("");
@@ -16,19 +35,30 @@ function App() {
 
   const fetchNews = async () => {
     try {
-      const response = await fetch(`${API_BASE_URL}/api/news`);
-      const data = await response.json();
-
-      if (data.success) {
-        setNewsList(data.data);
-      }
+      setNewsList(await getNews());
     } catch (error) {
       console.error("Fetch news error:", error);
     }
   };
 
   useEffect(() => {
-    fetchNews();
+    const controller = new AbortController();
+    let active = true;
+
+    getNews(controller.signal)
+      .then((news) => {
+        if (active) setNewsList(news);
+      })
+      .catch((error) => {
+        if (active && error.name !== "AbortError") {
+          console.error("Fetch news error:", error);
+        }
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
   }, []);
 
   const analyzeClaim = async (textToAnalyze) => {
@@ -203,21 +233,42 @@ function App() {
     }
   };
 
-  const renderSources = (sources) => {
-    if (!Array.isArray(sources) || sources.length === 0) return null;
+  const renderSources = (sources, evidence = []) => {
+    const entries =
+      Array.isArray(evidence) && evidence.length > 0
+        ? evidence
+        : (Array.isArray(sources) ? sources : []).map((source) => ({
+            link: source,
+          }));
+
+    if (entries.length === 0) return null;
 
     return (
       <div>
-        <strong>Sources:</strong>
-        <ul>
-          {sources.map((source, index) => (
-            <li key={index}>
-              <a href={source} target="_blank" rel="noreferrer">
-                Source {index + 1}
-              </a>
-            </li>
-          ))}
-        </ul>
+        <strong>Evidence sources:</strong>
+        <ol className="evidence-list">
+          {entries.map((source, index) => {
+            const link = typeof source === "string" ? source : source.link;
+            if (!link) return null;
+
+            return (
+              <li key={source.citationId || link}>
+                <a href={link} target="_blank" rel="noreferrer">
+                  {source.title || `Source ${index + 1}`}
+                </a>
+                {(source.domain || source.sourceType || source.cited !== undefined) && (
+                  <small>
+                    {source.domain || source.publisherDomain}
+                    {source.sourceType ? ` · ${source.sourceType}` : ""}
+                    {source.cited === true ? " · Cited in verdict" : ""}
+                    {source.cited === false ? " · Reviewed, not cited" : ""}
+                  </small>
+                )}
+                {source.snippet && <p>{source.snippet}</p>}
+              </li>
+            );
+          })}
+        </ol>
       </div>
     );
   };
@@ -291,13 +342,7 @@ function App() {
           <p>No claims saved yet.</p>
         ) : (
           newsList.map((item, index) => {
-            let analysisArray = null;
-
-            try {
-              analysisArray = JSON.parse(item.explanation);
-            } catch {
-              analysisArray = null;
-            }
+            const analysisArray = parseAnalysisExplanation(item.explanation);
 
             return (
               <div key={item._id || index} className="claim-card">
@@ -335,7 +380,10 @@ function App() {
                         {claimItem.credibilityScore ?? "N/A"}/100
                       </p>
 
-                      {renderSources(claimItem.sources || item.sources)}
+                      {renderSources(
+                        claimItem.sources || item.sources,
+                        claimItem.evidence || item.evidence
+                      )}
                     </div>
                   ))
                 ) : (
@@ -356,7 +404,7 @@ function App() {
                       {item.credibilityScore ?? "N/A"}/100
                     </p>
 
-                    {renderSources(item.sources)}
+                    {renderSources(item.sources, item.evidence)}
                   </>
                 )}
 

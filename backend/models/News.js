@@ -8,7 +8,7 @@ const newsSchema = new mongoose.Schema(
     },
     result: {
       type: String,
-      enum: ["Real", "Fake", "Misleading"],
+      enum: ["Real", "Fake", "Misleading", "Unverified"],
     },
     credibilityScore: {
       type: Number,
@@ -21,6 +21,20 @@ const newsSchema = new mongoose.Schema(
     sources: [
       {
         type: String,
+      },
+    ],
+    evidence: [
+      {
+        _id: false,
+        citationId: String,
+        title: String,
+        snippet: String,
+        link: String,
+        domain: String,
+        publisherDomain: String,
+        sourceType: String,
+        cited: Boolean,
+        claim: String,
       },
     ],
   },

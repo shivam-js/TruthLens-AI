@@ -19,6 +19,8 @@ const normalizeClaim = (claim) =>
     .replace(/\s+/g, " ");
 
 const calculateScore = (result, sourceCount) => {
+  if (result === "Unverified") return 0;
+
   let credibilityScore = 50;
 
   if (result === "Real") credibilityScore = 80 + sourceCount * 5;
@@ -52,6 +54,9 @@ GROUNDING RULES:
 2. Do NOT invent sources.
 3. Use only the context.
 4. Be accurate, cautious, and clear.
+5. Return Unverified if the evidence does not directly support a careful verdict.
+6. Cite at least two independent publishers for every verdict other than Unverified.
+7. Citation IDs must exactly match the evidence IDs below. Never invent citations.
 
 Context:
 ${context}
@@ -60,8 +65,9 @@ Claim: "${claim}"
 
 Return ONLY valid JSON:
 {
-  "result": "Real" | "Fake" | "Misleading",
-  "explanation": "2-3 sentence explanation based only on context."
+  "result": "Real" | "Fake" | "Misleading" | "Unverified",
+  "explanation": "2-3 sentence explanation based only on the evidence.",
+  "citations": ["S1", "S2"]
 }
 `;
 
@@ -74,9 +80,73 @@ Return ONLY valid JSON:
     },
   });
 
-  const text = response.text.replace(/```json|```/g, "").trim();
+  const text = response.text?.replace(/```json|```/g, "").trim();
+  if (!text) {
+    throw new Error("Gemini returned an empty response.");
+  }
+
   return JSON.parse(text);
 };
+
+const createEvidence = (sources, citations = []) => {
+  const citedIds = new Set(citations);
+
+  return sources.map((source) => ({
+    citationId: source.id,
+    title: source.title,
+    snippet: source.snippet,
+    link: source.link,
+    domain: source.domain,
+    publisherDomain: source.publisherDomain,
+    sourceType: source.sourceType,
+    cited: citedIds.has(source.id),
+  }));
+};
+
+const validateAiResult = (result, sources) => {
+  const allowedResults = ["Real", "Fake", "Misleading", "Unverified"];
+  if (
+    !result ||
+    !allowedResults.includes(result.result) ||
+    typeof result.explanation !== "string" ||
+    !result.explanation.trim()
+  ) {
+    throw new Error("AI provider returned an invalid verdict.");
+  }
+
+  const citations = Array.isArray(result.citations)
+    ? [...new Set(result.citations)]
+    : [];
+  const sourceIds = new Set(sources.map((source) => source.id));
+
+  if (citations.some((citation) => !sourceIds.has(citation))) {
+    throw new Error("AI provider cited a source that was not provided.");
+  }
+
+  if (result.result !== "Unverified") {
+    const citedPublishers = new Set(
+      sources
+        .filter((source) => citations.includes(source.id))
+        .map((source) => source.publisherDomain)
+    );
+
+    if (citedPublishers.size < 2) {
+      throw new Error(
+        "AI provider did not cite two independent approved publishers."
+      );
+    }
+  }
+
+  return { ...result, citations };
+};
+
+const unverifiedResult = (explanation, sources = []) => ({
+  result: "Unverified",
+  credibilityScore: 0,
+  explanation,
+  sources: sources.map((source) => source.link),
+  evidence: createEvidence(sources),
+});
 
 export const analyzeClaim = async (claim) => {
   const normalizedClaim = normalizeClaim(claim);
@@ -86,31 +156,61 @@ export const analyzeClaim = async (claim) => {
     return cache.get(normalizedClaim);
   }
 
+  let searchResults;
   try {
-    const searchResults = await searchWebForClaim(claim);
+    searchResults = await searchWebForClaim(claim);
+  } catch (error) {
+    console.error("Evidence search failed:", error.message);
+    return unverifiedResult(
+      "Reliable-source search is unavailable, so no verdict was issued."
+    );
+  }
 
+  const independentPublishers = new Set(
+    searchResults.map((source) => source.publisherDomain)
+  );
+  if (independentPublishers.size < 2) {
+    return unverifiedResult(
+      "Fewer than two independent approved sources were found. No verdict was issued.",
+      searchResults
+    );
+  }
+
+  try {
     const context = searchResults
-      .map((item, index) => {
-        return `${index + 1}. ${item.title}\n${item.snippet}\n${item.link}`;
-      })
+      .map(
+        (source) =>
+          `[${source.id}] ${source.title}\n` +
+          `Source type: ${source.sourceType}\n` +
+          `Publisher: ${source.publisherDomain}\n` +
+          `Search excerpt: ${source.snippet}\n` +
+          `URL: ${source.link}`
+      )
       .join("\n\n");
 
     const currentDate = new Date().toISOString().split("T")[0];
+    const providerResults = await Promise.any([
+      analyzeWithGemini(claim, context, currentDate).then((result) =>
+        validateAiResult(result, searchResults)
+      ),
+      analyzeWithGroq(claim, context, currentDate).then((result) =>
+        validateAiResult(result, searchResults)
+      ),
+    ]);
 
-    const geminiPromise = analyzeWithGemini(claim, context, currentDate);
-    const groqPromise = analyzeWithGroq(claim, context, currentDate);
-
-    const aiResult = await Promise.any([geminiPromise, groqPromise]);
-
-    const sourceCount = searchResults.filter((item) => item.link).length;
-
+    const citedSources = searchResults.filter((source) =>
+      providerResults.citations.includes(source.id)
+    );
+    const evidence = createEvidence(searchResults, providerResults.citations);
     const finalResult = {
-      result: ["Real", "Fake", "Misleading"].includes(aiResult.result)
-        ? aiResult.result
-        : "Misleading",
-      credibilityScore: calculateScore(aiResult.result, sourceCount),
-      explanation: aiResult.explanation,
-      sources: searchResults.map((item) => item.link).filter(Boolean),
+      result: providerResults.result,
+      credibilityScore: calculateScore(
+        providerResults.result,
+        citedSources.length
+      ),
+      explanation: providerResults.explanation,
+      sources: citedSources.map((source) => source.link),
+      evidence,
     };
 
     cache.set(normalizedClaim, finalResult);
@@ -124,12 +224,9 @@ export const analyzeClaim = async (claim) => {
       providerErrors?.join("; ") || error.message
     );
 
-    return {
-      result: "Misleading",
-      credibilityScore: 0,
-      explanation:
-        "AI verification is temporarily unavailable. Please try again later.",
-      sources: [],
-    };
+    return unverifiedResult(
+      "The AI could not produce a verdict supported by two independent approved sources. No verdict was issued.",
+      searchResults
+    );
   }
 };

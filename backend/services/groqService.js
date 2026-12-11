@@ -6,7 +6,9 @@ You are TruthLens-AI, a strict fact-checking assistant.
 
 Today's date is: ${currentDate}
 
-Use ONLY the provided context.
+Use ONLY the provided context. Return Unverified if evidence is weak, conflicting, or does not directly support a verdict.
+For every verdict other than Unverified, cite at least two independent publishers.
+Citation IDs must exactly match the evidence IDs. Never invent citations.
 
 Context:
 ${context}
@@ -15,8 +17,9 @@ Claim: "${claim}"
 
 Return ONLY valid JSON:
 {
-  "result": "Real" | "Fake" | "Misleading",
-  "explanation": "2-3 sentence explanation based only on context."
+  "result": "Real" | "Fake" | "Misleading" | "Unverified",
+  "explanation": "2-3 sentence explanation based only on the evidence.",
+  "citations": ["S1", "S2"]
 }
 `;
 
@@ -41,32 +44,14 @@ Return ONLY valid JSON:
     }
   );
 
-  console.log("Groq response:", response.data);
-  
-    const raw = response.data.choices[0].message.content;
-
-  console.log("Groq RAW:", raw); // 👈 IMPORTANT DEBUG
-
-  let parsed;
-
-  try {
-    parsed = JSON.parse(
-      raw.replace(/```json|```/g, "").trim()
-    );
-  } catch (err) {
-    console.error("JSON parse failed, using fallback");
-
-    // fallback safe parsing
-    parsed = {
-      result: raw.toLowerCase().includes("fake")
-        ? "Fake"
-        : raw.toLowerCase().includes("real")
-        ? "Real"
-        : "Misleading",
-      explanation: raw,
-    };
+  const raw = response.data.choices?.[0]?.message?.content?.trim();
+  if (!raw) {
+    throw new Error("Groq returned an empty response.");
   }
 
-  return parsed;
-  
+  try {
+    return JSON.parse(raw.replace(/```json|```/g, "").trim());
+  } catch (error) {
+    throw new Error(`Groq returned invalid JSON: ${error.message}`);
+  }
 };

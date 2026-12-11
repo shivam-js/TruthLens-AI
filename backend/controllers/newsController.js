@@ -22,6 +22,7 @@ export const createNewsAnalysis = async (req, res) => {
       credibilityScore: aiResult.credibilityScore,
       explanation: aiResult.explanation,
       sources: aiResult.sources,
+      evidence: aiResult.evidence,
     });
 
     // ✅ ONLY ONE RESPONSE

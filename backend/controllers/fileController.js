@@ -21,47 +21,61 @@ export const analyzeUploadedFile = async (req, res) => {
       });
     }
 
-        const claims = extractClaimsFromText(extractedText);
+    const claims = extractClaimsFromText(extractedText);
+    const analysisResults = [];
 
-        const analysisResults = [];
+    for (const singleClaim of claims) {
+      const result = await analyzeClaim(singleClaim);
 
-        for (const singleClaim of claims) {
-          const result = await analyzeClaim(singleClaim);
+      analysisResults.push({
+        claim: singleClaim,
+        ...result,
+      });
+    }
 
-          analysisResults.push({
-            claim: singleClaim,
-            ...result,
-          });
-        }
+    const result = analysisResults.some((item) => item.result === "Fake")
+      ? "Fake"
+      : analysisResults.some((item) => item.result === "Misleading")
+      ? "Misleading"
+      : analysisResults.length > 0 &&
+        analysisResults.every((item) => item.result === "Real")
+      ? "Real"
+      : "Unverified";
 
-        const aiResult = {
-          result: 
-            analysisResults.some((item) => item.result === "Fake")
-              ? "Fake"
-              : analysisResults.some((item) => item.result === "Misleading")
-              ? "Misleading"
-              : "Real",
-          credibilityScore: Math.round(
-            analysisResults.reduce((sum, item) => sum + (item.credibilityScore || 0), 0) /
-              (analysisResults.length || 1)
-          ),
-          explanation: JSON.stringify(analysisResults),
-          sources: [...new Set(analysisResults.flatMap((item) => item.sources || []))],
-        };
+    const aiResult = {
+      result,
+      credibilityScore: Math.round(
+        analysisResults.reduce(
+          (sum, item) => sum + (item.credibilityScore || 0),
+          0
+        ) / (analysisResults.length || 1)
+      ),
+      explanation: JSON.stringify(analysisResults),
+      sources: [
+        ...new Set(analysisResults.flatMap((item) => item.sources || [])),
+      ],
+      evidence: analysisResults.flatMap((item) =>
+        (item.evidence || []).map((evidence) => ({
+          ...evidence,
+          claim: item.claim,
+        }))
+      ),
+    };
 
-  const news = await News.create({
-    claim: extractedText,
-    result: aiResult.result,
-    credibilityScore: aiResult.credibilityScore,
-    explanation: aiResult.explanation,
-    sources: aiResult.sources,
-  });
+    const news = await News.create({
+      claim: extractedText,
+      result: aiResult.result,
+      credibilityScore: aiResult.credibilityScore,
+      explanation: aiResult.explanation,
+      sources: aiResult.sources,
+      evidence: aiResult.evidence,
+    });
 
-  res.status(200).json({
-    success: true,
-    extractedText,
-    data: news,
-  });
+    res.status(200).json({
+      success: true,
+      extractedText,
+      data: news,
+    });
 
   } catch (error) {
     res.status(500).json({

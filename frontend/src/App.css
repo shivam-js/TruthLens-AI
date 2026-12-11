@@ -29,6 +29,24 @@ body {
   background-color: #f59e0b;
 }
 
+.badge.unverified {
+  background-color: #64748b;
+}
+
+.evidence-list li {
+  margin-bottom: 12px;
+}
+
+.evidence-list small {
+  display: block;
+  color: #94a3b8;
+  margin-top: 4px;
+}
+
+.evidence-list p {
+  margin-top: 4px;
+}
+
 .claim-card .badge {
   padding: 6px 12px;
   border-radius: 999px;
@@ -49,6 +67,10 @@ body {
 
 .claim-card .misleading {
   background-color: #f59e0b;
+}
+
+.claim-card .unverified {
+  background-color: #64748b;
 }
 
 .score-bar {
