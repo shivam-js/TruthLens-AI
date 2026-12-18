@@ -1,9 +1,12 @@
 node_modules
 .env
+desktop.ini
+.DS_Store
 
 backend/node_modules
 backend/.env
-backend/uploads
+backend/uploads/*
+!backend/uploads/.gitkeep
 
 frontend/node_modules
 frontend/dist

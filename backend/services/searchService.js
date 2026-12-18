@@ -1,85 +1,13 @@
 import axios from "axios";
+import { classifyTrustedSource, listTrustedRegistry } from "./sourceRegistry.js";
+import { buildSearchQueries } from "./ragService.js";
 
-const TRUSTED_SOURCES = [
-  { domain: "who.int", sourceType: "Official organization" },
-  { domain: "cdc.gov", sourceType: "Official organization" },
-  { domain: "nih.gov", sourceType: "Official organization" },
-  { domain: "gov.in", sourceType: "Government source" },
-  { domain: "pib.gov.in", sourceType: "Government source" },
-  { domain: "isro.gov.in", sourceType: "Official organization" },
-  { domain: "nasa.gov", sourceType: "Official organization" },
-  { domain: "un.org", sourceType: "Official organization" },
-  { domain: "icc-cricket.com", sourceType: "Official organization" },
-  { domain: "factcheck.org", sourceType: "Fact-checking organization" },
-  { domain: "politifact.com", sourceType: "Fact-checking organization" },
-  { domain: "snopes.com", sourceType: "Fact-checking organization" },
-  { domain: "fullfact.org", sourceType: "Fact-checking organization" },
-  { domain: "reuters.com", sourceType: "Established news publisher" },
-  { domain: "apnews.com", sourceType: "Established news publisher" },
-  { domain: "bbc.com", sourceType: "Established news publisher" },
-  {
-    domain: "bbc.co.uk",
-    publisherDomain: "bbc.com",
-    sourceType: "Established news publisher",
-  },
-  { domain: "abc.net.au", sourceType: "Established news publisher" },
-  { domain: "cbc.ca", sourceType: "Established news publisher" },
-  { domain: "npr.org", sourceType: "Established news publisher" },
-  { domain: "pbs.org", sourceType: "Established news publisher" },
-  { domain: "theguardian.com", sourceType: "Established news publisher" },
-  { domain: "dw.com", sourceType: "Established news publisher" },
-  { domain: "france24.com", sourceType: "Established news publisher" },
-  { domain: "aljazeera.com", sourceType: "Established news publisher" },
-  { domain: "nytimes.com", sourceType: "Established news publisher" },
-  { domain: "washingtonpost.com", sourceType: "Established news publisher" },
-  { domain: "indianexpress.com", sourceType: "Established news publisher" },
-  { domain: "hindustantimes.com", sourceType: "Established news publisher" },
-  { domain: "usnews.com", sourceType: "Established news publisher" },
-  { domain: "ck12.org", sourceType: "Established educational publisher" },
-  { domain: "nature.com", sourceType: "Established science publisher" },
-  { domain: "science.org", sourceType: "Established science publisher" },
-  { domain: "britannica.com", sourceType: "Established reference publisher" },
-  { domain: "espncricinfo.com", sourceType: "Established sports publisher" },
-  { domain: "afp.com", sourceType: "Established news publisher" },
-];
+const MAX_SOURCES = 10;
+const MAX_CANDIDATES = 12;
 
-const MAX_SOURCES = 6;
-const MAX_CANDIDATES = 8;
+export { classifyTrustedSource, listTrustedRegistry };
 
-export const classifyTrustedSource = (url) => {
-  try {
-    const parsedUrl = new URL(url);
-    if (
-      parsedUrl.protocol !== "https:" ||
-      parsedUrl.username ||
-      parsedUrl.password
-    ) {
-      return null;
-    }
-
-    const hostname = parsedUrl.hostname.toLowerCase().replace(/\.$/, "");
-    const trustedSource = [...TRUSTED_SOURCES]
-      .sort((sourceA, sourceB) => sourceB.domain.length - sourceA.domain.length)
-      .find(
-        ({ domain }) => hostname === domain || hostname.endsWith(`.${domain}`)
-      );
-
-    if (!trustedSource) return null;
-
-    return {
-      domain: hostname,
-      publisherDomain:
-        trustedSource.domain === "gov.in"
-          ? hostname.split(".").slice(-3).join(".")
-          : trustedSource.publisherDomain || trustedSource.domain,
-      sourceType: trustedSource.sourceType,
-    };
-  } catch {
-    return null;
-  }
-};
-
-export const normalizeTrustedResults = (results = []) => {
+export const normalizeTrustedResults = (results = [], maxSources = 6) => {
   const seenPublishers = new Set();
   const trustedResults = [];
 
@@ -92,21 +20,21 @@ export const normalizeTrustedResults = (results = []) => {
     seenPublishers.add(source.publisherDomain);
     trustedResults.push({
       id: `S${trustedResults.length + 1}`,
-      title: item.title,
-      snippet: item.snippet,
+      title: String(item.title).trim(),
+      snippet: String(item.snippet).trim(),
       link: item.link,
       date: item.date || "",
       approved: true,
       ...source,
     });
 
-    if (trustedResults.length === MAX_SOURCES) break;
+    if (trustedResults.length === maxSources) break;
   }
 
   return trustedResults;
 };
 
-export const normalizeCandidateResults = (results = []) => {
+export const normalizeCandidateResults = (results = [], maxCandidates = MAX_CANDIDATES) => {
   const seenLinks = new Set();
   const candidates = [];
 
@@ -126,41 +54,79 @@ export const normalizeCandidateResults = (results = []) => {
     const source = classifyTrustedSource(item.link);
     candidates.push({
       id: `C${candidates.length + 1}`,
-      title: item.title,
-      snippet: item.snippet,
+      title: String(item.title).trim(),
+      snippet: String(item.snippet).trim(),
       link: item.link,
       date: item.date || "",
       domain: source?.domain || parsedUrl.hostname.toLowerCase(),
       publisherDomain: source?.publisherDomain || parsedUrl.hostname.toLowerCase(),
       sourceType: source?.sourceType || "Not in approved source list",
+      tier: source?.tier || null,
+      authorityWeight: source?.authorityWeight || 0.25,
+      region: source?.region || "Unknown",
       approved: Boolean(source),
     });
 
-    if (candidates.length === MAX_CANDIDATES) break;
+    if (candidates.length === maxCandidates) break;
   }
 
   return candidates;
 };
 
-export const searchWebForClaim = async (claim) => {
+const runSerpQuery = async (query, apiKey, num = 15) => {
+  const response = await axios.get("https://serpapi.com/search.json", {
+    params: {
+      q: query,
+      api_key: apiKey,
+      engine: "google",
+      num,
+    },
+    timeout: 9000,
+  });
+
+  return Array.isArray(response.data?.organic_results)
+    ? response.data.organic_results
+    : [];
+};
+
+export const searchWebForClaim = async (claim, options = {}) => {
   const apiKey = process.env.SERP_API_KEY?.trim();
   if (!apiKey) {
     throw new Error("SERP_API_KEY is not configured.");
   }
 
-  const response = await axios.get("https://serpapi.com/search.json", {
-    params: {
-      q: `${claim} fact check`,
-      api_key: apiKey,
-      engine: "google",
-      num: 20,
-    },
+  const queries = Array.isArray(options.queries) && options.queries.length > 0
+    ? options.queries
+    : buildSearchQueries(claim);
+
+  const settled = await Promise.allSettled(
+    queries.map((q) => runSerpQuery(q, apiKey, options.multiQuery ? 12 : 16))
+  );
+
+  const mergedResults = [];
+  const seenLinks = new Set();
+  const succeededQueries = [];
+
+  settled.forEach((outcome, index) => {
+    if (outcome.status !== "fulfilled") return;
+    succeededQueries.push(queries[index]);
+    for (const item of outcome.value) {
+      if (!item?.link || seenLinks.has(item.link)) continue;
+      seenLinks.add(item.link);
+      mergedResults.push(item);
+    }
   });
 
-  const organicResults = response.data.organic_results || [];
+  if (succeededQueries.length === 0) {
+    const firstError = settled.find((o) => o.status === "rejected")?.reason;
+    throw new Error(firstError?.message || "All search queries failed.");
+  }
 
   return {
-    trustedSources: normalizeTrustedResults(organicResults),
-    candidates: normalizeCandidateResults(organicResults),
+    trustedSources: normalizeTrustedResults(mergedResults, options.maxTrusted || MAX_SOURCES),
+    candidates: normalizeCandidateResults(mergedResults, MAX_CANDIDATES),
+    queriesRun: queries,
+    succeededQueries,
+    totalScanned: mergedResults.length,
   };
 };

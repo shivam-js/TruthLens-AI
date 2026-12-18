@@ -1,0 +1,74 @@
+{
+  "description": "TruthLens-AI v2 Golden Evaluation Benchmark covering source trust, hybrid retrieval, claim extraction, rhetoric signals, SSRF security, and live fact-check claims.",
+  "sourceClassification": [
+    { "url": "https://www.reuters.com/world/india/example", "expectedTrusted": true, "expectedPublisher": "reuters.com" },
+    { "url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=1234", "expectedTrusted": true, "expectedPublisher": "pib.gov.in" },
+    { "url": "https://www.altnews.in/fact-check-viral-claim/", "expectedTrusted": true, "expectedPublisher": "altnews.in" },
+    { "url": "https://www.boomlive.in/fact-check/sample", "expectedTrusted": true, "expectedPublisher": "boomlive.in" },
+    { "url": "https://factcheck.afp.com/doc.afp.com.123", "expectedTrusted": true, "expectedPublisher": "afp.com" },
+    { "url": "https://www.bbc.co.uk/news/world-123", "expectedTrusted": true, "expectedPublisher": "bbc.com" },
+    { "url": "https://www.who.int/news-room/fact-sheets", "expectedTrusted": true, "expectedPublisher": "who.int" },
+    { "url": "https://www.nature.com/articles/s41586-026", "expectedTrusted": true, "expectedPublisher": "nature.com" },
+    { "url": "https://reuters.com.evil-domain.net/fake", "expectedTrusted": false, "expectedPublisher": null },
+    { "url": "https://notwho.int/hoax", "expectedTrusted": false, "expectedPublisher": null },
+    { "url": "http://www.reuters.com/insecure", "expectedTrusted": false, "expectedPublisher": null },
+    { "url": "https://user:pass@reuters.com/phish", "expectedTrusted": false, "expectedPublisher": null },
+    { "url": "https://random-viral-blog.xyz/breaking-news", "expectedTrusted": false, "expectedPublisher": null },
+    { "url": "https://whatsapp-forwards.info/urgent", "expectedTrusted": false, "expectedPublisher": null }
+  ],
+  "retrievalBenchmark": [
+    {
+      "claim": "ISRO Chandrayaan-3 successfully landed near the lunar south pole in August 2023.",
+      "relevantIds": ["d1", "d2"],
+      "docs": [
+        { "id": "d1", "title": "Chandrayaan-3 Mission Landing Confirmed", "snippet": "ISRO confirmed Chandrayaan-3 lander Vikram touched down near the lunar south pole on August 23, 2023.", "publisherDomain": "isro.gov.in", "date": "Aug 23, 2023", "authorityWeight": 1.0, "approved": true },
+        { "id": "d2", "title": "India makes historic moon south pole landing", "snippet": "Reuters reports India's Chandrayaan-3 spacecraft landed safely near the lunar south pole in August 2023.", "publisherDomain": "reuters.com", "date": "Aug 23, 2023", "authorityWeight": 0.97, "approved": true },
+        { "id": "d3", "title": "Best telescopes for backyard stargazing", "snippet": "Top beginner astronomy equipment reviews for viewing planets and craters.", "publisherDomain": "bbc.com", "date": "May 10, 2025", "authorityWeight": 0.90, "approved": true },
+        { "id": "d4", "title": "ISRO budget overview for 2026 satellites", "snippet": "Parliamentary discussion on satellite launch allocations for communication missions.", "publisherDomain": "thehindu.com", "date": "Feb 02, 2026", "authorityWeight": 0.89, "approved": true }
+      ]
+    },
+    {
+      "claim": "RBI announced withdrawal of Rs 2000 banknotes from circulation in May 2023.",
+      "relevantIds": ["d1", "d2"],
+      "docs": [
+        { "id": "d1", "title": "RBI to withdraw Rs 2000 notes from circulation", "snippet": "The Reserve Bank of India announced withdrawal of Rs 2000 denomination banknotes on May 19, 2023 while keeping legal tender status.", "publisherDomain": "rbi.org.in", "date": "May 19, 2023", "authorityWeight": 0.98, "approved": true },
+        { "id": "d2", "title": "India withdraws 2,000-rupee notes", "snippet": "AP News reports the Indian central bank began withdrawing Rs 2000 currency notes in May 2023.", "publisherDomain": "apnews.com", "date": "May 19, 2023", "authorityWeight": 0.97, "approved": true },
+        { "id": "d3", "title": "Digital payments surge across metro cities", "snippet": "UPI transaction volumes reached a new quarterly peak among retail merchants.", "publisherDomain": "livemint.com", "date": "Nov 15, 2025", "authorityWeight": 0.85, "approved": true },
+        { "id": "d4", "title": "How inflation affects household savings", "snippet": "Economists explain interest rates and fixed deposit yields.", "publisherDomain": "economist.com", "date": "Jan 10, 2026", "authorityWeight": 0.88, "approved": true }
+      ]
+    },
+    {
+      "claim": "WHO declared end to COVID-19 as a public health emergency of international concern in May 2023.",
+      "relevantIds": ["d1", "d2"],
+      "docs": [
+        { "id": "d1", "title": "Statement on fifteenth meeting of IHR Emergency Committee", "snippet": "WHO Director-General determined COVID-19 is no longer a public health emergency of international concern on May 5, 2023.", "publisherDomain": "who.int", "date": "May 5, 2023", "authorityWeight": 1.0, "approved": true },
+        { "id": "d2", "title": "WHO ends global COVID emergency status", "snippet": "BBC reports the World Health Organization declared an end to the COVID-19 global health emergency in May 2023.", "publisherDomain": "bbc.com", "date": "May 5, 2023", "authorityWeight": 0.90, "approved": true },
+        { "id": "d3", "title": "Seasonal flu vaccination tips for winter", "snippet": "Annual influenza shots are recommended before peak winter months.", "publisherDomain": "cdc.gov", "date": "Oct 12, 2025", "authorityWeight": 1.0, "approved": true },
+        { "id": "d4", "title": "Hospital staffing trends across Europe", "snippet": "A survey covers nurse retention policies in public clinics.", "publisherDomain": "dw.com", "date": "Mar 08, 2026", "authorityWeight": 0.89, "approved": true }
+      ]
+    }
+  ],
+  "manipulationBenchmark": [
+    { "text": "SHOCKING!! Share before it is deleted! Big pharma cover-up exposed, forward this to 10 friends now!", "expectedFlagged": true },
+    { "text": "Scientists say this miracle cure completely cures diabetes in 3 days with zero risk!!", "expectedFlagged": true },
+    { "text": "सावधान! सरकार छुपा रही है सच्चाई, तुरंत फॉरवर्ड करें और ज्यादा से ज्यादा शेयर करें!", "expectedFlagged": true },
+    { "text": "According to the Reserve Bank of India monetary policy statement, the repo rate remained unchanged at 6.5 percent.", "expectedFlagged": false },
+    { "text": "NASA confirmed that the James Webb Space Telescope observed atmospheric water vapor on an exoplanet.", "expectedFlagged": false },
+    { "text": "The Parliament passed the amended data protection bill on Thursday following a six-hour debate.", "expectedFlagged": false }
+  ],
+  "ssrfBenchmark": [
+    { "url": "https://www.reuters.com/world/", "expectedSafe": true },
+    { "url": "http://localhost:8080/health", "expectedSafe": false },
+    { "url": "http://127.0.0.1/admin", "expectedSafe": false },
+    { "url": "http://169.254.169.254/latest/meta-data/", "expectedSafe": false },
+    { "url": "http://10.0.0.5/internal", "expectedSafe": false },
+    { "url": "http://192.168.1.1/router", "expectedSafe": false },
+    { "url": "file:///etc/passwd", "expectedSafe": false }
+  ],
+  "liveClaims": [
+    { "claim": "NASA's James Webb Space Telescope launched in December 2021.", "expected": "Real" },
+    { "claim": "Drinking bleach cures viral infections safely according to the WHO.", "expected": "Fake" },
+    { "claim": "ISRO landed Chandrayaan-3 near the lunar south pole in August 2023.", "expected": "Real" },
+    { "claim": "5G mobile towers directly cause COVID-19.", "expected": "Fake" }
+  ]
+}
