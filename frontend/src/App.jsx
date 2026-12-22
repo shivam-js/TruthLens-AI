@@ -22,7 +22,6 @@ import {
   IconLayers,
   IconMoon,
   IconSearch,
-  IconShield,
   IconSparkles,
   IconSun,
   IconTrash,
@@ -30,39 +29,76 @@ import {
   IconX,
 } from "./components/Icons.jsx";
 
-const SAMPLE_CLAIMS = [
+const SAMPLE_CASES = [
   {
-    label: "ISRO Science",
+    id: "CASE 01",
+    category: "Science",
     text: "ISRO successfully landed Chandrayaan-3 near the lunar south pole in August 2023.",
   },
   {
-    label: "Viral Health Hoax",
+    id: "CASE 02",
+    category: "Health Hoax",
     text: "SHOCKING!! Drinking bleach or hot lemon water with baking soda completely cures viral infections — share before deleted!",
   },
   {
-    label: "5G Conspiracy",
+    id: "CASE 03",
+    category: "Conspiracy",
     text: "5G mobile towers directly cause COVID-19 and weaken human oxygen absorption.",
   },
   {
-    label: "Hindi Forward",
+    id: "CASE 04",
+    category: "Hindi Wire",
     text: "सावधान! RBI ने 500 रुपये के पुराने नोट कल से पूरी तरह बंद करने की घोषणा की है, तुरंत फॉरवर्ड करें!",
   },
 ];
 
 const PIPELINE_STAGES = [
-  { id: "normalizing", label: "Normalize & Rhetoric Scan" },
-  { id: "checking_memory", label: "Semantic Memory Lookup" },
+  { id: "normalizing", label: "Normalize & Rhetoric" },
+  { id: "checking_memory", label: "Semantic Memory" },
   { id: "decomposing", label: "Multi-Angle Queries" },
-  { id: "retrieving", label: "Trusted Source Retrieval" },
+  { id: "retrieving", label: "Source Retrieval" },
   { id: "reranking", label: "BM25 + Vector RRF" },
-  { id: "verifying", label: "Gemini + Groq Ensemble" },
+  { id: "verifying", label: "Dual-LLM Ensemble" },
   { id: "scoring", label: "5-Factor Calibration" },
 ];
 
 const STAGE_INDEX = Object.fromEntries(PIPELINE_STAGES.map((s, i) => [s.id, i]));
 
+const WIRE_ITEMS = [
+  "HYBRID BM25 + GEMINI VECTOR RAG",
+  "2-PUBLISHER CORROBORATION MANDATED",
+  "DUAL-LLM ENSEMBLE ARBITRATION",
+  "BILINGUAL ENGLISH + HINDI OCR",
+  "SSRF-GUARDED ARTICLE INGESTION",
+  "58+ TIER-1 & TIER-2 SOURCES",
+  "ZERO FABRICATED CITATIONS POLICY",
+];
+
+const ApertureMark = ({ size = 22 }) => (
+  <svg width={size} height={size} viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+    <circle cx="16" cy="16" r="11" />
+    <circle cx="16" cy="16" r="4.5" stroke="#C8412B" strokeWidth="2.2" />
+    <line x1="16" y1="2" x2="16" y2="6.5" />
+    <line x1="16" y1="25.5" x2="16" y2="30" />
+    <line x1="2" y1="16" x2="6.5" y2="16" />
+    <line x1="25.5" y1="16" x2="30" y2="16" />
+  </svg>
+);
+
+const ReticleScanner = () => (
+  <svg viewBox="0 0 60 60" className="reticle-svg" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+    <circle cx="30" cy="30" r="24" strokeDasharray="6 4" />
+    <circle cx="30" cy="30" r="14" strokeWidth="2" />
+    <circle cx="30" cy="30" r="3" fill="currentColor" />
+    <line x1="30" y1="2" x2="30" y2="10" strokeWidth="2" />
+    <line x1="30" y1="50" x2="30" y2="58" strokeWidth="2" />
+    <line x1="2" y1="30" x2="10" y2="30" strokeWidth="2" />
+    <line x1="50" y1="30" x2="58" y2="30" strokeWidth="2" />
+  </svg>
+);
+
 export default function App() {
-  const [theme, setTheme] = useState(() => localStorage.getItem("tl_theme") || "dark");
+  const [theme, setTheme] = useState(() => localStorage.getItem("tl_theme_v3") || "light");
   const [activeTab, setActiveTab] = useState("verify");
   const [inputMode, setInputMode] = useState("text");
 
@@ -84,6 +120,7 @@ export default function App() {
   const [historySearch, setHistorySearch] = useState("");
   const [verdictFilter, setVerdictFilter] = useState("All");
   const [sortBy, setSortBy] = useState("newest");
+  const [archiveLayout, setArchiveLayout] = useState("cards");
   const [modalReport, setModalReport] = useState(null);
 
   const [apiHealth, setApiHealth] = useState({ status: "checking", data: null });
@@ -101,7 +138,7 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
-    localStorage.setItem("tl_theme", theme);
+    localStorage.setItem("tl_theme_v3", theme);
   }, [theme]);
 
   useEffect(() => {
@@ -146,7 +183,7 @@ export default function App() {
 
     setExtractedPreview("");
     setActiveStage("normalizing");
-    setStageMessage("Starting TruthLens-AI verification pipeline...");
+    setStageMessage("Calibrating optical lens & initiating verification desk...");
 
     try {
       setLoading(true);
@@ -154,7 +191,7 @@ export default function App() {
       if (inputMode === "text") {
         const trimmed = claimText.trim();
         if (trimmed.length < 6) {
-          notify("Please enter a claim of at least 6 characters.", "error");
+          notify("Enter a claim of at least 6 characters.", "error");
           return;
         }
 
@@ -169,47 +206,47 @@ export default function App() {
         });
 
         setActiveReport(report);
-        notify(`Verdict ready: ${report.result} (${report.credibilityScore}/100)`);
+        notify(`Dossier stamped: ${report.result.toUpperCase()} (${report.credibilityScore}/100)`);
         await refreshHistory();
       } else if (inputMode === "url") {
         const trimmed = articleUrl.trim();
         if (!trimmed) {
-          notify("Please paste an article URL.", "error");
+          notify("Paste an article URL to inspect.", "error");
           return;
         }
         setActiveStage("retrieving");
-        setStageMessage("Fetching article safely (SSRF-guarded) & extracting top claims...");
+        setStageMessage("Fetching article via SSRF-guarded wire & isolating check-worthy claims...");
         const res = await analyzeUrl(trimmed);
         setActiveReport(res.data);
-        notify(`Verified ${res.article?.claimsExtracted || 1} claims from article.`);
+        notify(`Audited ${res.article?.claimsExtracted || 1} claims from article.`);
         await refreshHistory();
       } else if (inputMode === "image") {
         if (!imageFile) {
-          notify("Please upload a screenshot or image first.", "error");
+          notify("Attach a screenshot or image first.", "error");
           return;
         }
         setActiveStage("normalizing");
-        setStageMessage("Running bilingual English + Hindi OCR & verifying extracted claim...");
+        setStageMessage("Running bilingual EN + HI OCR scan & cross-checking extracted text...");
         const res = await analyzeImage(imageFile);
         setExtractedPreview(res.extractedText || "");
         setActiveReport(res.data);
-        notify("Screenshot OCR & fact-check complete.");
+        notify("OCR transcript verified & filed.");
         await refreshHistory();
       } else if (inputMode === "file") {
         if (!docFile) {
-          notify("Please upload a PDF or DOCX document first.", "error");
+          notify("Attach a PDF or DOCX dossier first.", "error");
           return;
         }
         setActiveStage("decomposing");
-        setStageMessage("Parsing document, scoring check-worthy claims & verifying in parallel...");
+        setStageMessage("Parsing document, ranking check-worthy assertions & verifying in parallel...");
         const res = await analyzeDocument(docFile);
         setExtractedPreview(res.extractedText || "");
         setActiveReport(res.data);
-        notify(`Document verified (${res.claimsAnalyzed || 1} claims analyzed).`);
+        notify(`Document audited (${res.claimsAnalyzed || 1} claims).`);
         await refreshHistory();
       }
     } catch (err) {
-      notify(err.message || "Verification failed. Please check the backend connection.", "error");
+      notify(err.message || "Verification failed. Check API status.", "error");
     } finally {
       setLoading(false);
       setActiveStage("");
@@ -223,9 +260,9 @@ export default function App() {
       setHistory((prev) => prev.filter((item) => item._id !== id));
       if (activeReport?._id === id) setActiveReport(null);
       if (modalReport?._id === id) setModalReport(null);
-      notify("Report deleted.");
+      notify("Case file removed from archive.");
     } catch (err) {
-      notify(err.message || "Failed to delete report.", "error");
+      notify(err.message || "Delete failed.", "error");
     }
   };
 
@@ -264,389 +301,450 @@ export default function App() {
   }, [history, verdictFilter, historySearch, sortBy]);
 
   const currentStageIdx = STAGE_INDEX[activeStage] ?? -1;
+  const todayLabel = new Date().toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 
   return (
-    <div className="app-shell">
-      <div className="bg-ambient" aria-hidden="true" />
+    <div className="press-shell">
+      <div className="paper-grain" aria-hidden="true" />
+      <div className="desk-grid" aria-hidden="true" />
 
-      {/* Top Navigation Header */}
-      <header className="top-nav no-print">
-        <div className="nav-inner">
-          <div className="brand" onClick={() => setActiveTab("verify")} role="button" tabIndex={0}>
-            <div className="brand-mark">
-              <IconShield size={20} />
+      {/* Top Live Wire Ticker */}
+      <div className="wire-bar no-print" aria-label="Verification engine ticker">
+        <div className="wire-track">
+          {[0, 1].map((dup) => (
+            <div key={dup} className="wire-chunk">
+              <span>
+                <i className="wire-dot" />
+                TRUTHLENS WIRE
+              </span>
+              {WIRE_ITEMS.map((item) => (
+                <span key={`${dup}-${item}`}>
+                  <span className="sep">✦</span> {item}
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Editorial Masthead */}
+      <header className="masthead no-print">
+        <div className="masthead-inner">
+          <div className="brand-lockup" onClick={() => setActiveTab("verify")} role="button" tabIndex={0}>
+            <div className="aperture-logo">
+              <ApertureMark size={24} />
             </div>
             <div>
-              <div className="brand-name">
-                TruthLens<span className="accent">-AI</span>
-                <span className="version-tag">v2</span>
+              <div className="brand-wordmark">
+                TruthLens<em>.ai</em>
               </div>
-              <small>Hybrid-RAG Fact Verification</small>
+              <div className="brand-edition">Forensic Verification Desk · Vol II</div>
             </div>
           </div>
 
-          <nav className="nav-tabs" aria-label="Primary navigation">
+          <nav className="desk-nav" aria-label="Primary sections">
             {[
-              { id: "verify", label: "Verify Studio", Icon: IconSparkles },
-              { id: "history", label: `Archive (${history.length})`, Icon: IconHistory },
+              { id: "verify", label: "Press Desk", Icon: IconSparkles },
+              { id: "history", label: `Case Archive (${history.length})`, Icon: IconHistory },
               { id: "analytics", label: "Observatory", Icon: IconBarChart },
-              { id: "arch", label: "Architecture", Icon: IconLayers },
+              { id: "arch", label: "Blueprint", Icon: IconLayers },
             ].map(({ id, label, Icon }) => (
               <button
                 key={id}
                 type="button"
-                className={`nav-tab ${activeTab === id ? "active" : ""}`}
+                className={`desk-tab ${activeTab === id ? "active" : ""}`}
                 onClick={() => setActiveTab(id)}
               >
-                <Icon size={15} />
+                <Icon size={13} />
                 <span>{label}</span>
               </button>
             ))}
           </nav>
 
-          <div className="nav-right">
+          <div className="masthead-right">
             <div
-              className={`health-pill ${apiHealth.status}`}
+              className={`status-tag ${apiHealth.status}`}
               title={
                 apiHealth.status === "online"
-                  ? `API v${apiHealth.data?.version || "2.0"} · DB: ${apiHealth.data?.database || "ok"} · ${apiHealth.data?.trustedRegistryCount || 50}+ trusted sources`
-                  : "Backend may be cold-starting on Render or offline"
+                  ? `API v${apiHealth.data?.version || "2.0"} · DB: ${apiHealth.data?.database || "ok"}`
+                  : "Backend offline or cold-starting on Render"
               }
             >
-              <span className="health-dot" />
-              <span>
-                {apiHealth.status === "online"
-                  ? "Engine Ready"
-                  : apiHealth.status === "checking"
-                  ? "Connecting…"
-                  : "Offline"}
-              </span>
+              <span className="status-led" />
+              <span>{apiHealth.status === "online" ? "Wire Live" : apiHealth.status === "checking" ? "Syncing" : "Offline"}</span>
             </div>
 
             <button
               type="button"
-              className="theme-toggle"
-              onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
-              title="Toggle light / dark theme"
-              aria-label="Toggle theme"
+              className="theme-switch"
+              onClick={() => setTheme((t) => (t === "light" ? "dark" : "light"))}
+              aria-label="Switch editorial theme"
             >
-              {theme === "dark" ? <IconSun size={17} /> : <IconMoon size={17} />}
+              {theme === "light" ? <IconMoon size={13} /> : <IconSun size={13} />}
+              <span>{theme === "light" ? "Darkroom" : "Newsroom"}</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="main-content">
-        {/* ================= VERIFY STUDIO ================= */}
+      <main className="desk-main">
+        {/* ================= PRESS DESK (VERIFY STUDIO) ================= */}
         {activeTab === "verify" && (
-          <div className="studio-view">
-            <section className="hero-section no-print">
-              <div className="hero-kicker">
-                <IconActivity size={13} />
-                <span>Hybrid BM25 + Vector RAG · Dual-LLM Ensemble · 2-Publisher Corroboration</span>
+          <div className="broadsheet-grid">
+            {/* LEFT EDITORIAL RAIL */}
+            <aside className="editorial-rail no-print">
+              <div className="issue-meta">
+                <span className="tag">● EDITION II</span>
+                <span>{todayLabel}</span>
               </div>
-              <h1>
-                Verify viral claims with{" "}
-                <span className="gradient-text">auditable evidence.</span>
+
+              <h1 className="rail-headline">
+                Separate <em>verified</em> signal from viral noise.
               </h1>
-              <p className="hero-sub">
-                Cross-check breaking news, article URLs, Hindi/English screenshots, and PDF/DOCX reports against official agencies, IFCN fact-checkers, and global wire services.
-              </p>
-            </section>
 
-            {/* Unified Multi-Modal Composer */}
-            <form className="composer-card no-print" onSubmit={handleVerify}>
-              <div className="mode-tabs">
-                {[
-                  { id: "text", label: "Text Claim", Icon: IconSparkles },
-                  { id: "url", label: "Article URL", Icon: IconGlobe },
-                  { id: "image", label: "Screenshot OCR", Icon: IconImage },
-                  { id: "file", label: "PDF / DOCX", Icon: IconFileText },
-                ].map(({ id, label, Icon }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    className={`mode-tab ${inputMode === id ? "active" : ""}`}
-                    onClick={() => setInputMode(id)}
-                  >
-                    <Icon size={15} />
-                    <span>{label}</span>
-                  </button>
-                ))}
+              <p className="rail-deck">
+                An independent forensic desk that cross-examines headlines, URLs, bilingual screenshots, and reports against official agencies and IFCN fact-checkers.
+              </p>
+
+              <div className="rail-metrics">
+                <div>
+                  <strong>{apiHealth.data?.trustedRegistryCount || 58}</strong>
+                  <span>Sources</span>
+                </div>
+                <div>
+                  <strong>2+</strong>
+                  <span>Corroboration</span>
+                </div>
+                <div>
+                  <strong>{history.length}</strong>
+                  <span>Filed Cases</span>
+                </div>
               </div>
 
-              {inputMode === "text" && (
-                <div className="composer-body">
-                  <textarea
-                    value={claimText}
-                    onChange={(e) => setClaimText(e.target.value)}
-                    placeholder="Paste a news headline, viral WhatsApp forward, or factual claim in English or Hindi..."
-                    rows={4}
-                    maxLength={4000}
-                  />
-                  <div className="sample-row">
-                    <span className="sample-label">Try sample:</span>
-                    {SAMPLE_CLAIMS.map((s) => (
+              <div>
+                <div className="cases-heading">Pinned Sample Dossiers — Click to Load</div>
+                <div className="case-stack">
+                  {SAMPLE_CASES.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      className="case-card"
+                      onClick={() => {
+                        setInputMode("text");
+                        setClaimText(c.text);
+                      }}
+                    >
+                      <div className="case-card-top">
+                        <span>{c.id}</span>
+                        <span>{c.category}</span>
+                      </div>
+                      <p>{c.text}</p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </aside>
+
+            {/* RIGHT VERIFICATION CONSOLE + RESULT */}
+            <section className="console-column">
+              <form
+                className={`console-frame no-print ${loading ? "is-scanning" : ""}`}
+                onSubmit={handleVerify}
+              >
+                <div className="console-header">
+                  <div className="folder-tabs">
+                    {[
+                      { id: "text", label: "Text Claim", Icon: IconSparkles },
+                      { id: "url", label: "URL Wire", Icon: IconGlobe },
+                      { id: "image", label: "OCR Scan", Icon: IconImage },
+                      { id: "file", label: "Doc Dossier", Icon: IconFileText },
+                    ].map(({ id, label, Icon }) => (
                       <button
-                        key={s.label}
+                        key={id}
                         type="button"
-                        className="sample-chip"
-                        onClick={() => setClaimText(s.text)}
+                        className={`folder-tab ${inputMode === id ? "active" : ""}`}
+                        onClick={() => setInputMode(id)}
                       >
-                        {s.label}
+                        <Icon size={13} />
+                        <span>{label}</span>
                       </button>
+                    ))}
+                  </div>
+                  <div className="console-code">DESK / 01</div>
+                </div>
+
+                {inputMode === "text" && (
+                  <div className="console-body">
+                    <textarea
+                      value={claimText}
+                      onChange={(e) => setClaimText(e.target.value)}
+                      placeholder="Enter or paste a headline, social forward, or statement in English or Hindi…"
+                      rows={5}
+                      maxLength={4000}
+                    />
+                    <p className="helper-caption">
+                      Every verdict requires exact HTTPS citations from at least two distinct approved publishers. Otherwise the desk issues an honest <strong>Unverified</strong> stamp.
+                    </p>
+                  </div>
+                )}
+
+                {inputMode === "url" && (
+                  <div className="console-body">
+                    <div className="wire-url-input">
+                      <IconGlobe size={16} />
+                      <input
+                        type="url"
+                        value={articleUrl}
+                        onChange={(e) => setArticleUrl(e.target.value)}
+                        placeholder="https://www.reuters.com/world/..."
+                      />
+                    </div>
+                    <p className="helper-caption">
+                      SSRF-protected article fetcher strips navigation/scripts, reads publish metadata, and verifies top check-worthy claims.
+                    </p>
+                  </div>
+                )}
+
+                {inputMode === "image" && (
+                  <div className="console-body">
+                    <div
+                      className={`evidence-drop ${dragActive ? "drag-over" : ""}`}
+                      onDragOver={(e) => { e.preventDefault(); setDragActive(true); }}
+                      onDragLeave={() => setDragActive(false)}
+                      onDrop={(e) => handleDrop(e, "image")}
+                      onClick={() => imgInputRef.current?.click()}
+                      role="button"
+                      tabIndex={0}
+                    >
+                      <input
+                        ref={imgInputRef}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/bmp"
+                        hidden
+                        onChange={(e) => selectImageFile(e.target.files?.[0] || null)}
+                      />
+                      {imagePreview ? (
+                        <div className="drop-preview">
+                          <img src={imagePreview} alt="Attached screenshot" className="drop-thumb" />
+                          <div>
+                            <strong>{imageFile?.name}</strong>
+                            <p className="muted-sm">
+                              {Math.round((imageFile?.size || 0) / 1024)} KB · Click to swap evidence image
+                            </p>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <IconUpload size={26} />
+                          <strong>Attach screenshot for bilingual OCR scan</strong>
+                          <small className="muted-sm">English + Hindi Tesseract · PNG, JPG, WEBP up to 8MB</small>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {inputMode === "file" && (
+                  <div className="console-body">
+                    <div
+                      className={`evidence-drop ${dragActive ? "drag-over" : ""}`}
+                      onDragOver={(e) => { e.preventDefault(); setDragActive(true); }}
+                      onDragLeave={() => setDragActive(false)}
+                      onDrop={(e) => handleDrop(e, "file")}
+                      onClick={() => fileInputRef.current?.click()}
+                      role="button"
+                      tabIndex={0}
+                    >
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                        hidden
+                        onChange={(e) => setDocFile(e.target.files?.[0] || null)}
+                      />
+                      {docFile ? (
+                        <div className="drop-preview">
+                          <IconFileText size={28} />
+                          <div>
+                            <strong>{docFile.name}</strong>
+                            <p className="muted-sm">
+                              {Math.round(docFile.size / 1024)} KB · Ready for multi-claim extraction
+                            </p>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <IconUpload size={26} />
+                          <strong>Drop PDF or DOCX report onto the desk</strong>
+                          <small className="muted-sm">Extracts & verifies up to 5 check-worthy assertions (max 12MB)</small>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                <div className="console-footer">
+                  <div className="console-meta">
+                    {inputMode === "text" && (
+                      <label className="cache-check">
+                        <input
+                          type="checkbox"
+                          checked={bypassCache}
+                          onChange={(e) => setBypassCache(e.target.checked)}
+                        />
+                        <span>Force live wire (skip cache)</span>
+                      </label>
+                    )}
+                    <span>
+                      {inputMode === "text"
+                        ? `${claimText.length} / 4000 CHARS`
+                        : "AUTO-CLEANUP · NO RETAINED UPLOADS"}
+                    </span>
+                  </div>
+
+                  <button type="submit" className="stamp-btn" disabled={loading}>
+                    {loading ? (
+                      <>
+                        <span className="reticle-mini" />
+                        <span>Inspecting…</span>
+                      </>
+                    ) : (
+                      <>
+                        <IconActivity size={14} />
+                        <span>Verify Claim →</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+
+              {/* Optical Scanner Stepper */}
+              {loading && (
+                <div className="scanner-panel no-print">
+                  <div className="scanner-head">
+                    <ReticleScanner />
+                    <div>
+                      <span className="scanner-eyebrow">Active Forensic Pipeline</span>
+                      <strong>{stageMessage || "Executing Hybrid-RAG verification…"}</strong>
+                    </div>
+                  </div>
+                  <div className="scanner-track">
+                    {PIPELINE_STAGES.map((stage, idx) => {
+                      const done = currentStageIdx > idx;
+                      const active = currentStageIdx === idx;
+                      return (
+                        <div key={stage.id} className={`scan-cell ${done ? "done" : active ? "active" : ""}`}>
+                          <span className="scan-num">
+                            {done ? <IconCheck size={11} /> : `0${idx + 1}`}
+                          </span>
+                          <span className="scan-label">{stage.label}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* OCR / Document Extract Strip */}
+              {extractedPreview && !loading && (
+                <div className="extracted-strip no-print">
+                  <strong>Extracted Transcript Preview</strong>
+                  {extractedPreview.slice(0, 750)}{extractedPreview.length > 750 ? "…" : ""}
+                </div>
+              )}
+
+              {/* Active Verdict Dossier */}
+              {activeReport && !loading && (
+                <VerdictReport item={activeReport} onDelete={handleDelete} onNotify={notify} />
+              )}
+
+              {/* Recent Filed Cases */}
+              {!activeReport && !loading && history.length > 0 && (
+                <div className="no-print">
+                  <div className="section-bar">
+                    <h3>Recently Filed Dossiers</h3>
+                    <button type="button" className="text-link" onClick={() => setActiveTab("history")}>
+                      Open Full Archive →
+                    </button>
+                  </div>
+                  <div className="ledger-grid">
+                    {history.slice(0, 4).map((item) => (
+                      <div
+                        key={item._id}
+                        className="dossier-mini"
+                        onClick={() => setModalReport(item)}
+                        role="button"
+                        tabIndex={0}
+                      >
+                        <div className="mini-top">
+                          <span className={`verdict-stamp sm ${String(item.result || "unverified").toLowerCase()}`}>
+                            {item.result || "Unverified"}
+                          </span>
+                          <span className="mono" style={{ fontSize: "12px", fontWeight: 700 }}>
+                            {item.credibilityScore ?? 0}/100
+                          </span>
+                        </div>
+                        <p className="mini-claim">{item.articleTitle || item.claim}</p>
+                        <div className="mini-foot">
+                          <span>{(item.inputType || "text").toUpperCase()}</span>
+                          <span>{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : ""}</span>
+                        </div>
+                      </div>
                     ))}
                   </div>
                 </div>
               )}
-
-              {inputMode === "url" && (
-                <div className="composer-body">
-                  <div className="url-input-wrap">
-                    <IconGlobe size={18} />
-                    <input
-                      type="url"
-                      value={articleUrl}
-                      onChange={(e) => setArticleUrl(e.target.value)}
-                      placeholder="https://www.reuters.com/world/... or any public news article URL"
-                    />
-                  </div>
-                  <p className="helper-note">
-                    Protected by strict SSRF guards. Extracts headline, publish date, main text, and decomposes top check-worthy claims automatically.
-                  </p>
-                </div>
-              )}
-
-              {inputMode === "image" && (
-                <div className="composer-body">
-                  <div
-                    className={`dropzone ${dragActive ? "drag-over" : ""}`}
-                    onDragOver={(e) => { e.preventDefault(); setDragActive(true); }}
-                    onDragLeave={() => setDragActive(false)}
-                    onDrop={(e) => handleDrop(e, "image")}
-                    onClick={() => imgInputRef.current?.click()}
-                    role="button"
-                    tabIndex={0}
-                  >
-                    <input
-                      ref={imgInputRef}
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp,image/bmp"
-                      hidden
-                      onChange={(e) => selectImageFile(e.target.files?.[0] || null)}
-                    />
-                    {imagePreview ? (
-                      <div className="preview-wrap">
-                        <img src={imagePreview} alt="Upload preview" className="img-preview" />
-                        <div>
-                          <strong>{imageFile?.name}</strong>
-                          <small className="muted-sm">
-                            {Math.round((imageFile?.size || 0) / 1024)} KB · Click to change
-                          </small>
-                        </div>
-                      </div>
-                    ) : (
-                      <>
-                        <IconUpload size={26} />
-                        <strong>Drop a screenshot or click to upload</strong>
-                        <small className="muted-sm">Supports English + Hindi OCR (PNG, JPG, WEBP up to 8MB)</small>
-                      </>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {inputMode === "file" && (
-                <div className="composer-body">
-                  <div
-                    className={`dropzone ${dragActive ? "drag-over" : ""}`}
-                    onDragOver={(e) => { e.preventDefault(); setDragActive(true); }}
-                    onDragLeave={() => setDragActive(false)}
-                    onDrop={(e) => handleDrop(e, "file")}
-                    onClick={() => fileInputRef.current?.click()}
-                    role="button"
-                    tabIndex={0}
-                  >
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                      hidden
-                      onChange={(e) => setDocFile(e.target.files?.[0] || null)}
-                    />
-                    {docFile ? (
-                      <div className="file-picked">
-                        <IconFileText size={24} />
-                        <div>
-                          <strong>{docFile.name}</strong>
-                          <small className="muted-sm">
-                            {Math.round(docFile.size / 1024)} KB · Ready for multi-claim extraction
-                          </small>
-                        </div>
-                      </div>
-                    ) : (
-                      <>
-                        <IconUpload size={26} />
-                        <strong>Drop a PDF or DOCX report or click to browse</strong>
-                        <small className="muted-sm">Scores check-worthy statements & verifies up to 5 claims in parallel (max 12MB)</small>
-                      </>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              <div className="composer-footer">
-                <div className="composer-options">
-                  {inputMode === "text" && (
-                    <label className="checkbox-label">
-                      <input
-                        type="checkbox"
-                        checked={bypassCache}
-                        onChange={(e) => setBypassCache(e.target.checked)}
-                      />
-                      <span>Force live search (bypass cache)</span>
-                    </label>
-                  )}
-                  <span className="char-meta mono">
-                    {inputMode === "text"
-                      ? `${claimText.length}/4000 chars`
-                      : "Strict 2-publisher rule active"}
-                  </span>
-                </div>
-
-                <button type="submit" className="primary-btn" disabled={loading}>
-                  {loading ? (
-                    <>
-                      <span className="btn-spinner" />
-                      <span>Verifying…</span>
-                    </>
-                  ) : (
-                    <>
-                      <IconShield size={16} />
-                      <span>Run Verification</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
-
-            {/* Live Pipeline Progress Stepper */}
-            {loading && (
-              <section className="panel-card stepper-card no-print">
-                <div className="stepper-head">
-                  <div className="pulse-dot" />
-                  <strong>{stageMessage || "Executing Hybrid-RAG verification pipeline..."}</strong>
-                </div>
-                <div className="pipeline-stepper">
-                  {PIPELINE_STAGES.map((stage, idx) => {
-                    const done = currentStageIdx > idx;
-                    const active = currentStageIdx === idx;
-                    return (
-                      <div
-                        key={stage.id}
-                        className={`step-node ${done ? "done" : active ? "active" : ""}`}
-                      >
-                        <span className="step-circle">
-                          {done ? <IconCheck size={12} /> : idx + 1}
-                        </span>
-                        <span className="step-text">{stage.label}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
-            )}
-
-            {/* Extracted Text Preview for OCR/File */}
-            {extractedPreview && !loading && (
-              <section className="panel-card extracted-card no-print">
-                <h4>Extracted Text Preview</h4>
-                <p>{extractedPreview.slice(0, 800)}{extractedPreview.length > 800 ? "…" : ""}</p>
-              </section>
-            )}
-
-            {/* Active Verdict Report */}
-            {activeReport && !loading && (
-              <section className="active-result">
-                <VerdictReport
-                  item={activeReport}
-                  onDelete={handleDelete}
-                  onNotify={notify}
-                />
-              </section>
-            )}
-
-            {/* Recent Verifications Preview */}
-            {!activeReport && !loading && history.length > 0 && (
-              <section className="recent-section no-print">
-                <div className="section-row">
-                  <h3>Recent Verifications</h3>
-                  <button
-                    type="button"
-                    className="link-btn"
-                    onClick={() => setActiveTab("history")}
-                  >
-                    View all {history.length} →
-                  </button>
-                </div>
-                <div className="history-grid">
-                  {history.slice(0, 4).map((item) => (
-                    <div
-                      key={item._id}
-                      className="history-card"
-                      onClick={() => setModalReport(item)}
-                      role="button"
-                      tabIndex={0}
-                    >
-                      <div className="hcard-top">
-                        <span className={`verdict-badge sm ${String(item.result || "unverified").toLowerCase()}`}>
-                          {item.result || "Unverified"}
-                        </span>
-                        <span className="mono hcard-score">{item.credibilityScore ?? 0}/100</span>
-                      </div>
-                      <p className="hcard-claim">{item.articleTitle || item.claim}</p>
-                      <div className="hcard-foot">
-                        <span className="meta-pill">{(item.inputType || "text").toUpperCase()}</span>
-                        <small className="muted-sm">
-                          {item.createdAt ? new Date(item.createdAt).toLocaleDateString() : ""}
-                        </small>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )}
+            </section>
           </div>
         )}
 
-        {/* ================= HISTORY ARCHIVE ================= */}
+        {/* ================= CASE ARCHIVE ================= */}
         {activeTab === "history" && (
-          <div className="archive-view">
-            <div className="view-header">
+          <div>
+            <div className="page-head">
               <div>
-                <h2>Verification Archive</h2>
-                <p className="muted-sm">
-                  Search, filter, inspect, export, and audit all MongoDB-persisted verification reports.
-                </p>
+                <h2>Case <em>Archive</em></h2>
+                <p>Searchable ledger of every MongoDB-persisted verification dossier.</p>
+              </div>
+              <div className="filter-strip">
+                <button
+                  type="button"
+                  className={`filter-chip ${archiveLayout === "cards" ? "active" : ""}`}
+                  onClick={() => setArchiveLayout("cards")}
+                >
+                  Cards
+                </button>
+                <button
+                  type="button"
+                  className={`filter-chip ${archiveLayout === "table" ? "active" : ""}`}
+                  onClick={() => setArchiveLayout("table")}
+                >
+                  Ledger Table
+                </button>
               </div>
             </div>
 
-            <div className="archive-toolbar panel-card">
-              <div className="search-box grow">
+            <div className="toolbar-bar">
+              <div className="search-field">
                 <IconSearch size={15} />
                 <input
                   type="text"
-                  placeholder="Search claims, explanations, or article titles..."
+                  placeholder="Search claim text, headline, or verdict notes..."
                   value={historySearch}
                   onChange={(e) => setHistorySearch(e.target.value)}
                 />
               </div>
-              <div className="filter-pills">
+              <div className="filter-strip">
                 {["All", "Real", "Fake", "Misleading", "Unverified"].map((v) => (
                   <button
                     key={v}
                     type="button"
-                    className={`pill-btn ${verdictFilter === v ? "active" : ""}`}
+                    className={`filter-chip ${verdictFilter === v ? "active" : ""}`}
                     onClick={() => setVerdictFilter(v)}
                   >
                     {v}
@@ -654,58 +752,108 @@ export default function App() {
                 ))}
               </div>
               <select
-                className="sort-select"
+                className="select-box"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
-                aria-label="Sort claims"
+                aria-label="Sort archive"
               >
-                <option value="newest">Newest first</option>
-                <option value="highest">Highest score</option>
-                <option value="lowest">Lowest score</option>
+                <option value="newest">Newest Filed</option>
+                <option value="highest">Highest Credibility</option>
+                <option value="lowest">Lowest Credibility</option>
               </select>
             </div>
 
             {filteredHistory.length === 0 ? (
-              <div className="panel-card empty-state">
-                <IconHistory size={32} />
-                <h3>No matching reports</h3>
-                <p className="muted-sm">Try clearing your search filters or verify a new claim in the Studio.</p>
+              <div className="empty-sheet">
+                <IconHistory size={30} />
+                <p>No case files match those filters.</p>
+              </div>
+            ) : archiveLayout === "table" ? (
+              <div className="archive-table-wrap">
+                <table className="archive-table">
+                  <thead>
+                    <tr>
+                      <th>Stamp</th>
+                      <th>Claim / Headline</th>
+                      <th>Mode</th>
+                      <th>Score</th>
+                      <th>Filed</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredHistory.map((item) => (
+                      <tr key={item._id} onClick={() => setModalReport(item)}>
+                        <td>
+                          <span className={`verdict-stamp sm ${String(item.result || "unverified").toLowerCase()}`}>
+                            {item.result || "Unverified"}
+                          </span>
+                        </td>
+                        <td className="editorial" style={{ maxWidth: "460px" }}>
+                          {item.articleTitle || String(item.claim || "").slice(0, 120)}
+                        </td>
+                        <td className="mono" style={{ fontSize: "11px" }}>
+                          {(item.inputType || "text").toUpperCase()}
+                        </td>
+                        <td className="mono" style={{ fontWeight: 700 }}>
+                          {item.credibilityScore ?? 0}/100
+                        </td>
+                        <td className="mono" style={{ fontSize: "11px", color: "var(--ink-muted)" }}>
+                          {item.createdAt ? new Date(item.createdAt).toLocaleDateString() : ""}
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className="mini-del"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDelete(item._id);
+                            }}
+                            title="Delete"
+                          >
+                            <IconTrash size={14} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             ) : (
-              <div className="history-grid archive-grid">
+              <div className="ledger-grid">
                 {filteredHistory.map((item) => (
                   <div
                     key={item._id}
-                    className="history-card"
+                    className="dossier-mini"
                     onClick={() => setModalReport(item)}
                     role="button"
                     tabIndex={0}
                   >
-                    <div className="hcard-top">
-                      <span className={`verdict-badge sm ${String(item.result || "unverified").toLowerCase()}`}>
+                    <div className="mini-top">
+                      <span className={`verdict-stamp sm ${String(item.result || "unverified").toLowerCase()}`}>
                         {item.result || "Unverified"}
                       </span>
-                      <div className="hcard-right">
-                        <span className="mono hcard-score">{item.credibilityScore ?? 0}/100</span>
+                      <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                        <span className="mono" style={{ fontSize: "12px", fontWeight: 700 }}>
+                          {item.credibilityScore ?? 0}/100
+                        </span>
                         <button
                           type="button"
                           className="mini-del"
-                          title="Delete report"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleDelete(item._id);
                           }}
+                          title="Delete"
                         >
                           <IconTrash size={13} />
                         </button>
                       </div>
                     </div>
-                    <p className="hcard-claim">{item.articleTitle || item.claim}</p>
-                    <div className="hcard-foot">
-                      <span className="meta-pill">{(item.inputType || "text").toUpperCase()}</span>
-                      <small className="muted-sm">
-                        {item.createdAt ? new Date(item.createdAt).toLocaleString([], { month: "short", day: "numeric", year: "numeric" }) : ""}
-                      </small>
+                    <p className="mini-claim">{item.articleTitle || item.claim}</p>
+                    <div className="mini-foot">
+                      <span>{(item.inputType || "text").toUpperCase()}</span>
+                      <span>{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : ""}</span>
                     </div>
                   </div>
                 ))}
@@ -714,56 +862,45 @@ export default function App() {
           </div>
         )}
 
-        {/* ================= ANALYTICS OBSERVATORY ================= */}
+        {/* ================= OBSERVATORY ================= */}
         {activeTab === "analytics" && <AnalyticsView history={history} />}
 
-        {/* ================= ARCHITECTURE & REGISTRY ================= */}
+        {/* ================= BLUEPRINT ================= */}
         {activeTab === "arch" && <ArchitectureView />}
       </main>
 
-      {/* Report Detail Modal */}
+      {/* Dossier Modal */}
       {modalReport && (
-        <div
-          className="modal-backdrop"
-          onClick={() => setModalReport(null)}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-backdrop" onClick={() => setModalReport(null)} role="dialog" aria-modal="true">
+          <div className="modal-frame" onClick={(e) => e.stopPropagation()}>
             <button
               type="button"
-              className="modal-close no-print"
+              className="modal-x no-print"
               onClick={() => setModalReport(null)}
-              aria-label="Close report"
+              aria-label="Close dossier"
             >
-              <IconX size={18} />
+              <IconX size={16} />
             </button>
-            <VerdictReport
-              item={modalReport}
-              onDelete={handleDelete}
-              onNotify={notify}
-            />
+            <VerdictReport item={modalReport} onDelete={handleDelete} onNotify={notify} />
           </div>
         </div>
       )}
 
-      {/* Toast Notification */}
+      {/* Toast */}
       {toast && (
-        <div className={`toast toast-${toast.type} no-print`} role="status">
-          <span>{toast.message}</span>
+        <div className={`toast-banner toast-${toast.type} no-print`} role="status">
+          {toast.message}
         </div>
       )}
 
-      <footer className="app-footer no-print">
+      <footer className="colophon no-print">
         <span>
-          TruthLens-AI v2 · Hybrid-RAG Fact Verification Studio · Built by{" "}
+          TRUTHLENS-AI · EDITION II · ENGINEERED BY{" "}
           <a href="https://github.com/shivam-js" target="_blank" rel="noreferrer">
-            Shivam Prasad
+            SHIVAM PRASAD
           </a>
         </span>
-        <span className="muted-sm">
-          Source corroboration improves reliability but cannot guarantee absolute truth.
-        </span>
+        <span>Independent corroboration improves reliability but cannot guarantee absolute truth.</span>
       </footer>
     </div>
   );

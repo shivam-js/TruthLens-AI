@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { fetchAnalytics } from "../lib/api.js";
-import { IconActivity, IconBarChart, IconCpu, IconShield } from "./Icons.jsx";
+import { IconActivity, IconBarChart, IconShield } from "./Icons.jsx";
 
-const DonutChart = ({ verdicts }) => {
+const StampDonut = ({ verdicts }) => {
   const entries = [
-    { key: "Real", value: verdicts.Real || 0, color: "var(--emerald)" },
-    { key: "Fake", value: verdicts.Fake || 0, color: "var(--crimson)" },
-    { key: "Misleading", value: verdicts.Misleading || 0, color: "var(--amber)" },
-    { key: "Unverified", value: verdicts.Unverified || 0, color: "var(--slate)" },
+    { key: "Real", value: verdicts.Real || 0, color: "var(--pine)" },
+    { key: "Fake", value: verdicts.Fake || 0, color: "var(--vermilion)" },
+    { key: "Misleading", value: verdicts.Misleading || 0, color: "var(--ochre)" },
+    { key: "Unverified", value: verdicts.Unverified || 0, color: "var(--stone)" },
   ];
   const total = entries.reduce((sum, e) => sum + e.value, 0);
   const r = 52;
@@ -17,7 +17,7 @@ const DonutChart = ({ verdicts }) => {
   return (
     <div className="donut-wrap">
       <svg viewBox="0 0 140 140" className="donut-svg">
-        <circle cx="70" cy="70" r={r} fill="none" stroke="var(--border-subtle)" strokeWidth="18" />
+        <circle cx="70" cy="70" r={r} fill="none" stroke="var(--rule)" strokeWidth="18" />
         {total > 0 &&
           entries.map((e) => {
             if (e.value === 0) return null;
@@ -39,21 +39,21 @@ const DonutChart = ({ verdicts }) => {
               />
             );
           })}
-        <text x="70" y="66" textAnchor="middle" className="donut-total">
+        <text x="70" y="68" textAnchor="middle" className="donut-total">
           {total}
         </text>
-        <text x="70" y="84" textAnchor="middle" className="donut-sub">
-          verifications
+        <text x="70" y="86" textAnchor="middle" className="donut-sub">
+          dossiers
         </text>
       </svg>
 
       <div className="donut-legend">
         {entries.map((e) => (
           <div key={e.key} className="legend-row">
-            <span className="legend-dot" style={{ background: e.color }} />
+            <span className="legend-sq" style={{ background: e.color }} />
             <span>{e.key}</span>
             <strong className="mono">{e.value}</strong>
-            <small className="muted-sm">
+            <small className="mono muted-sm">
               {total > 0 ? `${Math.round((e.value / total) * 100)}%` : "0%"}
             </small>
           </div>
@@ -72,7 +72,6 @@ export default function AnalyticsView({ history = [] }) {
     fetchAnalytics(controller.signal)
       .then((res) => setData(res))
       .catch(() => {
-        // Fallback: compute live summary from already-loaded history
         const verdicts = { Real: 0, Fake: 0, Misleading: 0, Unverified: 0 };
         const pubMap = new Map();
         const sigMap = new Map();
@@ -95,7 +94,6 @@ export default function AnalyticsView({ history = [] }) {
           total: history.length,
           verdicts,
           avgCredibility: history.length ? Math.round(credSum / history.length) : 0,
-          avgConfidence: 0,
           cacheHitRate: 0,
           consensusRate: 0,
           approvedEvidenceRatio: 0,
@@ -112,9 +110,8 @@ export default function AnalyticsView({ history = [] }) {
 
   if (loading || !data) {
     return (
-      <div className="panel-card loading-panel">
-        <div className="spinner" />
-        <p className="muted-sm">Aggregating AI verification telemetry...</p>
+      <div className="empty-sheet">
+        <p className="mono">Compiling broadsheet telemetry…</p>
       </div>
     );
   }
@@ -124,124 +121,109 @@ export default function AnalyticsView({ history = [] }) {
   const maxDay = Math.max(...(data.dailyTrend || []).map((d) => d.count), 1);
 
   return (
-    <div className="analytics-view">
-      <div className="view-header">
+    <div>
+      <div className="page-head">
         <div>
-          <h2>AI Verification Observatory</h2>
-          <p className="muted-sm">
-            Real-time metrics across Hybrid-RAG evidence retrieval, ensemble agreement, and rhetoric signals.
-          </p>
+          <h2>Statistical <em>Observatory</em></h2>
+          <p>Broadsheet ledger of Hybrid-RAG retrieval health, ensemble agreement, and rhetoric patterns.</p>
         </div>
       </div>
 
-      {/* KPI Grid */}
-      <div className="kpi-grid">
-        <div className="kpi-card">
-          <div className="kpi-icon"><IconActivity size={18} /></div>
-          <span>Total Verified</span>
-          <strong className="mono">{data.total}</strong>
-          <small>Stored reports</small>
+      <div className="kpi-strip">
+        <div className="kpi-cell">
+          <span>Filed Dossiers</span>
+          <strong>{data.total}</strong>
+          <small>MongoDB persisted</small>
         </div>
-        <div className="kpi-card">
-          <div className="kpi-icon emerald"><IconShield size={18} /></div>
+        <div className="kpi-cell">
           <span>Avg Credibility</span>
-          <strong className="mono">{data.avgCredibility}%</strong>
-          <small>Claim truthfulness</small>
+          <strong style={{ color: "var(--pine)" }}>{data.avgCredibility}%</strong>
+          <small>Mean truth score</small>
         </div>
-        <div className="kpi-card">
-          <div className="kpi-icon indigo"><IconCpu size={18} /></div>
-          <span>Ensemble Consensus</span>
-          <strong className="mono">{data.consensusRate}%</strong>
-          <small>Gemini & Groq agree</small>
+        <div className="kpi-cell">
+          <span>Consensus Rate</span>
+          <strong style={{ color: "var(--prussian)" }}>{data.consensusRate}%</strong>
+          <small>Gemini & Groq match</small>
         </div>
-        <div className="kpi-card">
-          <div className="kpi-icon amber"><IconBarChart size={18} /></div>
-          <span>Approved Evidence</span>
-          <strong className="mono">{data.approvedEvidenceRatio}%</strong>
+        <div className="kpi-cell">
+          <span>Approved Hits</span>
+          <strong style={{ color: "var(--vermilion)" }}>{data.approvedEvidenceRatio}%</strong>
           <small>Registry verified</small>
         </div>
-        <div className="kpi-card">
-          <div className="kpi-icon"><IconShield size={18} /></div>
+        <div className="kpi-cell">
           <span>Source Registry</span>
-          <strong className="mono">{data.registrySize}</strong>
-          <small>Trusted publishers</small>
+          <strong>{data.registrySize}</strong>
+          <small>Tier 1 & Tier 2</small>
         </div>
-        <div className="kpi-card">
-          <div className="kpi-icon indigo"><IconActivity size={18} /></div>
+        <div className="kpi-cell">
           <span>Cache Hit Rate</span>
-          <strong className="mono">{data.cacheHitRate}%</strong>
+          <strong>{data.cacheHitRate}%</strong>
           <small>Exact + semantic</small>
         </div>
       </div>
 
-      <div className="charts-grid">
-        <div className="panel-card">
-          <h3>Verdict Distribution</h3>
-          <DonutChart verdicts={data.verdicts || {}} />
+      <div className="obs-grid">
+        <div className="sheet-card">
+          <h3><IconBarChart size={14} /> Stamp Distribution</h3>
+          <StampDonut verdicts={data.verdicts || {}} />
         </div>
 
-        <div className="panel-card">
-          <h3>14-Day Verification Activity</h3>
+        <div className="sheet-card">
+          <h3><IconActivity size={14} /> 14-Day Press Activity</h3>
           {data.dailyTrend?.length > 0 ? (
-            <div className="bar-chart">
+            <div className="hist-chart">
               {data.dailyTrend.map((d) => {
                 const h = Math.max(4, (d.count / maxDay) * 100);
                 return (
-                  <div key={d.date} className="bar-col" title={`${d.date}: ${d.count} claims`}>
-                    <div className="bar-track">
-                      <div className="bar-fill" style={{ height: `${d.count === 0 ? 3 : h}%` }} />
+                  <div key={d.date} className="hist-col" title={`${d.date}: ${d.count}`}>
+                    <div className="hist-track">
+                      <div className="hist-fill" style={{ height: `${d.count === 0 ? 3 : h}%` }} />
                     </div>
-                    <span className="bar-label">{d.date.slice(5)}</span>
+                    <span className="hist-label">{d.date.slice(8)}</span>
                   </div>
                 );
               })}
             </div>
           ) : (
-            <p className="muted-sm">No time-series trend data available yet.</p>
+            <p className="muted-sm">No time-series logs recorded yet.</p>
           )}
         </div>
 
-        <div className="panel-card">
-          <h3>Top Cited Approved Publishers</h3>
+        <div className="sheet-card">
+          <h3><IconShield size={14} /> Most Cited Publishers</h3>
           {data.topPublishers?.length > 0 ? (
-            <div className="h-bars">
+            <div className="hbar-list">
               {data.topPublishers.map((p) => (
-                <div key={p.domain} className="h-bar-row">
+                <div key={p.domain} className="hbar-row">
                   <span className="mono">{p.domain}</span>
-                  <div className="h-bar-track">
-                    <div
-                      className="h-bar-fill emerald"
-                      style={{ width: `${(p.count / maxPub) * 100}%` }}
-                    />
+                  <div className="hbar-track">
+                    <div className="hbar-fill pine" style={{ width: `${(p.count / maxPub) * 100}%` }} />
                   </div>
                   <strong className="mono">{p.count}</strong>
                 </div>
               ))}
             </div>
           ) : (
-            <p className="muted-sm">Verify claims to populate publisher authority metrics.</p>
+            <p className="muted-sm">Verify claims to rank cited authority sources.</p>
           )}
         </div>
 
-        <div className="panel-card">
-          <h3>Detected Manipulation Tactics</h3>
+        <div className="sheet-card">
+          <h3><IconActivity size={14} /> Rhetoric Signals Logged</h3>
           {data.topSignals?.length > 0 ? (
-            <div className="h-bars">
+            <div className="hbar-list">
               {data.topSignals.map((s) => (
-                <div key={s.label} className="h-bar-row">
+                <div key={s.label} className="hbar-row">
                   <span>{s.label}</span>
-                  <div className="h-bar-track">
-                    <div
-                      className="h-bar-fill amber"
-                      style={{ width: `${(s.count / maxSig) * 100}%` }}
-                    />
+                  <div className="hbar-track">
+                    <div className="hbar-fill vermilion" style={{ width: `${(s.count / maxSig) * 100}%` }} />
                   </div>
                   <strong className="mono">{s.count}</strong>
                 </div>
               ))}
             </div>
           ) : (
-            <p className="muted-sm">No rhetoric or manipulation flags triggered across saved reports yet.</p>
+            <p className="muted-sm">No sensationalism or urgency flags recorded yet.</p>
           )}
         </div>
       </div>

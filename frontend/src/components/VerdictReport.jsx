@@ -3,7 +3,6 @@ import {
   IconAlert,
   IconCheck,
   IconChevronDown,
-  IconClock,
   IconCopy,
   IconCpu,
   IconDownload,
@@ -19,10 +18,10 @@ import {
 import { submitFeedback } from "../lib/api.js";
 
 const VERDICT_META = {
-  Real: { color: "var(--emerald)", cls: "real", Icon: IconCheck, label: "Verified Real" },
-  Fake: { color: "var(--crimson)", cls: "fake", Icon: IconX, label: "Likely Fake" },
-  Misleading: { color: "var(--amber)", cls: "misleading", Icon: IconAlert, label: "Misleading" },
-  Unverified: { color: "var(--slate)", cls: "unverified", Icon: IconHelp, label: "Unverified" },
+  Real: { color: "var(--pine)", cls: "real", Icon: IconCheck, stamp: "VERIFIED REAL" },
+  Fake: { color: "var(--vermilion)", cls: "fake", Icon: IconX, stamp: "LIKELY FAKE" },
+  Misleading: { color: "var(--ochre)", cls: "misleading", Icon: IconAlert, stamp: "MISLEADING" },
+  Unverified: { color: "var(--stone)", cls: "unverified", Icon: IconHelp, stamp: "UNVERIFIED" },
 };
 
 const parseMultiClaim = (explanation) => {
@@ -35,68 +34,73 @@ const parseMultiClaim = (explanation) => {
   }
 };
 
-const RadialGauge = ({ value = 0, label, color, sublabel }) => {
+/* Precision Camera / Optical Tick Dial SVG */
+const OpticalDial = ({ value = 0, label, sublabel, color }) => {
   const safeVal = Math.max(0, Math.min(100, Number(value) || 0));
-  const radius = 38;
-  const circumference = 2 * Math.PI * radius;
-  const offset = circumference - (safeVal / 100) * circumference;
+  const r = 38;
+  const circ = 2 * Math.PI * r;
+  const offset = circ - (safeVal / 100) * circ;
+  const ticks = Array.from({ length: 24 }, (_, i) => i * 15);
 
   return (
-    <div className="radial-gauge">
-      <div className="radial-svg-wrap">
-        <svg viewBox="0 0 96 96" className="radial-svg">
+    <div className="optical-dial">
+      <div className="dial-svg-wrap">
+        <svg viewBox="0 0 100 100" className="dial-svg">
+          {ticks.map((deg) => (
+            <line
+              key={deg}
+              x1="50"
+              y1="5"
+              x2="50"
+              y2={deg % 90 === 0 ? "11" : "8.5"}
+              stroke="var(--rule-strong)"
+              strokeWidth={deg % 90 === 0 ? "1.6" : "1"}
+              transform={`rotate(${deg} 50 50)`}
+            />
+          ))}
+          <circle cx="50" cy="50" r={r} fill="none" stroke="var(--rule)" strokeWidth="5" />
           <circle
-            cx="48"
-            cy="48"
-            r={radius}
-            fill="none"
-            stroke="var(--border-subtle)"
-            strokeWidth="7"
-          />
-          <circle
-            cx="48"
-            cy="48"
-            r={radius}
+            cx="50"
+            cy="50"
+            r={r}
             fill="none"
             stroke={color}
-            strokeWidth="7"
-            strokeLinecap="round"
-            strokeDasharray={circumference}
+            strokeWidth="5"
+            strokeDasharray={circ}
             strokeDashoffset={offset}
-            transform="rotate(-90 48 48)"
-            className="radial-progress"
+            transform="rotate(-90 50 50)"
+            className="dial-arc"
           />
         </svg>
-        <div className="radial-value">
+        <div className="dial-readout">
           <strong>{safeVal}</strong>
           <span>%</span>
         </div>
       </div>
-      <div className="radial-labels">
-        <span className="radial-title">{label}</span>
-        {sublabel && <small className="radial-sub">{sublabel}</small>}
+      <div>
+        <span className="dial-title">{label}</span>
+        {sublabel && <small className="dial-sub">{sublabel}</small>}
       </div>
     </div>
   );
 };
 
-const ExplanationWithCitations = ({ text = "", onJumpToSource }) => {
+const CitedProse = ({ text = "", onJump }) => {
   const parts = String(text || "").split(/(\[S\d+\])/g);
   return (
-    <p className="verdict-explanation">
+    <p className="assessment-prose">
       {parts.map((part, idx) => {
-        const match = part.match(/^\[(S\d+)\]$/);
-        if (!match) return <span key={idx}>{part}</span>;
-        const id = match[1];
+        const m = part.match(/^\[(S\d+)\]$/);
+        if (!m) return <span key={idx}>{part}</span>;
         return (
           <button
             key={idx}
             type="button"
-            className="citation-chip"
-            onClick={() => onJumpToSource?.(id)}
-            title={`Jump to evidence source ${id}`}
+            className="cite-bracket"
+            onClick={() => onJump?.(m[1])}
+            title={`Locate evidence exhibit ${m[1]}`}
           >
-            {id}
+            {m[1]}
           </button>
         );
       })}
@@ -104,54 +108,49 @@ const ExplanationWithCitations = ({ text = "", onJumpToSource }) => {
   );
 };
 
-const SCORE_LABELS = [
-  { key: "authority", label: "Source Authority", desc: "Tier-weighted credibility of cited publishers" },
-  { key: "stanceConsensus", label: "Stance Consensus", desc: "Cross-publisher agreement ratio" },
-  { key: "retrievalGrounding", label: "Retrieval Grounding", desc: "Hybrid BM25 + semantic relevance" },
-  { key: "ensembleAgreement", label: "Ensemble Agreement", desc: "Gemini + Groq verdict consensus" },
-  { key: "temporalRecency", label: "Temporal Recency", desc: "Publication freshness vs claim date" },
+const FACTORS = [
+  { key: "authority", label: "Source Authority" },
+  { key: "stanceConsensus", label: "Stance Consensus" },
+  { key: "retrievalGrounding", label: "Retrieval Grounding" },
+  { key: "ensembleAgreement", label: "Ensemble Agreement" },
+  { key: "temporalRecency", label: "Temporal Recency" },
 ];
 
-const formatMarkdownReport = (item) => {
+const formatMarkdown = (item) => {
   const multi = parseMultiClaim(item.explanation);
-  const lines = [
-    `# TruthLens-AI Verification Report`,
+  return [
+    `# TruthLens-AI Verification Dossier`,
     ``,
-    `- **Verdict:** ${item.result || "Unverified"}`,
-    `- **Credibility Score:** ${item.credibilityScore ?? 0}/100`,
+    `- **Stamp:** ${item.result || "Unverified"}`,
+    `- **Credibility:** ${item.credibilityScore ?? 0}/100`,
     item.confidenceScore ? `- **Confidence:** ${item.confidenceScore}/100` : null,
-    `- **Input Mode:** ${item.inputType || "text"}`,
+    `- **Mode:** ${item.inputType || "text"}`,
     item.sourceUrl ? `- **Source URL:** ${item.sourceUrl}` : null,
-    `- **Generated:** ${item.createdAt ? new Date(item.createdAt).toLocaleString() : new Date().toLocaleString()}`,
     ``,
-    `## Claim / Content`,
+    `## Claim`,
     `> ${String(item.claim || "").replace(/\n/g, "\n> ")}`,
     ``,
-    `## Assessment`,
+    `## Findings`,
     multi
       ? multi.map((c, i) => `### Claim ${i + 1}: ${c.result}\n${c.claim}\n\n${c.explanation}`).join("\n\n")
       : item.explanation || "",
-    item.counterNarrative ? `\n## Verified Context\n${item.counterNarrative}` : null,
+    item.counterNarrative ? `\n## Verified Record\n${item.counterNarrative}` : null,
     item.evidence?.length
-      ? `\n## Evidence Sources\n` +
+      ? `\n## Exhibits\n` +
         item.evidence
           .filter((e) => e.link)
           .map(
             (e) =>
-              `- [${e.citationId || "SRC"}] [${e.title || e.domain}](${e.link}) — *${e.approved === false ? "Unapproved / Excluded" : e.sourceType || "Source"}*${e.cited ? " **(Cited)**" : ""}`
+              `- [${e.citationId || "SRC"}] [${e.title || e.domain}](${e.link}) — ${e.approved === false ? "Excluded" : e.sourceType || "Approved"}`
           )
           .join("\n")
       : null,
-  ];
-  return lines.filter((l) => l !== null).join("\n");
+  ]
+    .filter((l) => l !== null)
+    .join("\n");
 };
 
-export default function VerdictReport({
-  item,
-  onDelete,
-  onNotify,
-  compact = false,
-}) {
+export default function VerdictReport({ item, onDelete, onNotify }) {
   const [showTelemetry, setShowTelemetry] = useState(false);
   const [highlightedId, setHighlightedId] = useState("");
   const [feedbackCounts, setFeedbackCounts] = useState(item?.feedback || { helpful: 0, disputed: 0 });
@@ -160,8 +159,9 @@ export default function VerdictReport({
   if (!item) return null;
 
   const meta = VERDICT_META[item.result] || VERDICT_META.Unverified;
-  const VerdictIcon = meta.Icon;
+  const StampIcon = meta.Icon;
   const multiClaims = parseMultiClaim(item.explanation);
+  const caseId = item._id ? `TL-${String(item._id).slice(-6).toUpperCase()}` : "TL-LIVE";
 
   const evidence = Array.isArray(item.evidence) ? item.evidence : [];
   const legacySources =
@@ -172,12 +172,12 @@ export default function VerdictReport({
             try {
               return new URL(link).hostname.replace(/^www\./, "");
             } catch {
-              return `Source ${idx + 1}`;
+              return `Exhibit ${idx + 1}`;
             }
           })(),
           link,
           domain: "",
-          sourceType: "Historical link (not rechecked)",
+          sourceType: "Historical link · not rechecked",
           approved: true,
           cited: true,
         }))
@@ -193,31 +193,29 @@ export default function VerdictReport({
 
   const handleJump = (citationId) => {
     setHighlightedId(citationId);
-    const el = document.getElementById(`ev-${item._id || "active"}-${citationId}`);
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
-    setTimeout(() => setHighlightedId(""), 2200);
+    const el = document.getElementById(`ex-${item._id || "live"}-${citationId}`);
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+    setTimeout(() => setHighlightedId(""), 2000);
   };
 
-  const handleCopyMarkdown = async () => {
+  const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(formatMarkdownReport(item));
-      onNotify?.("Markdown fact-check brief copied to clipboard.");
+      await navigator.clipboard.writeText(formatMarkdown(item));
+      onNotify?.("Markdown dossier copied to clipboard.");
     } catch {
-      onNotify?.("Could not access clipboard.", "error");
+      onNotify?.("Clipboard unavailable.", "error");
     }
   };
 
-  const handleDownloadJson = () => {
+  const handleDownload = () => {
     const blob = new Blob([JSON.stringify(item, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `truthlens-report-${String(item._id || Date.now()).slice(-6)}.json`;
+    a.download = `${caseId.toLowerCase()}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    onNotify?.("Downloaded structured JSON report.");
+    onNotify?.(`Exported ${caseId}.json`);
   };
 
   const handleVote = async (rating) => {
@@ -226,77 +224,57 @@ export default function VerdictReport({
       const updated = await submitFeedback(item._id, rating);
       setFeedbackCounts(updated);
       setVoted(rating);
-      onNotify?.(
-        rating === "helpful"
-          ? "Thanks — marked as accurate for active-learning evaluation."
-          : "Thanks — flagged for review."
-      );
+      onNotify?.(rating === "helpful" ? "Feedback recorded: accurate." : "Feedback recorded: flagged for audit.");
     } catch (err) {
-      onNotify?.(err.message || "Could not submit feedback.", "error");
+      onNotify?.(err.message || "Feedback failed.", "error");
     }
   };
 
-  const renderEvidenceCard = (ev, idx) => {
-    const isHighlighted = highlightedId && ev.citationId === highlightedId;
+  const renderExhibit = (ev, idx) => {
+    const isHit = highlightedId && ev.citationId === highlightedId;
     return (
       <div
         key={`${ev.citationId || "s"}-${idx}-${ev.link}`}
-        id={`ev-${item._id || "active"}-${ev.citationId || idx}`}
-        className={`evidence-card ${ev.approved === false ? "is-unapproved" : ev.cited ? "is-cited" : ""} ${
-          isHighlighted ? "is-highlighted" : ""
+        id={`ex-${item._id || "live"}-${ev.citationId || idx}`}
+        className={`ev-card ${ev.approved === false ? "is-unapproved" : ev.cited ? "is-cited" : ""} ${
+          isHit ? "is-highlighted" : ""
         }`}
       >
-        <div className="evidence-top">
-          <div className="evidence-badges">
-            {ev.citationId && <span className="ev-id">{ev.citationId}</span>}
-            {ev.tier && <span className={`ev-tier tier-${ev.tier}`}>Tier {ev.tier}</span>}
+        <div className="ev-top">
+          <div className="ev-tags">
+            {ev.citationId && <span className="ev-code">{ev.citationId}</span>}
+            {ev.tier && <span className={`ev-tier tier-${ev.tier}`}>T{ev.tier}</span>}
             {ev.approved === false ? (
-              <span className="ev-pill excluded">Excluded · Unapproved</span>
+              <span className="ev-status excluded">Excluded</span>
             ) : ev.cited ? (
-              <span className="ev-pill cited">Cited in Verdict</span>
+              <span className="ev-status cited">Cited</span>
             ) : (
-              <span className="ev-pill reviewed">Reviewed</span>
-            )}
-            {ev.stance && (
-              <span className={`ev-stance stance-${ev.stance}`}>
-                {ev.stance}
-              </span>
+              <span className="ev-status reviewed">Reviewed</span>
             )}
           </div>
-          {ev.date && <span className="ev-date">{ev.date}</span>}
+          {ev.date && <span className="mono" style={{ fontSize: "10px", color: "var(--ink-muted)" }}>{ev.date}</span>}
         </div>
 
-        <a
-          href={ev.link}
-          target="_blank"
-          rel="noreferrer"
-          className="evidence-title"
-        >
-          <span>{ev.title || ev.publisherDomain || ev.domain || "Evidence Source"}</span>
-          <IconExternal size={14} />
+        <a href={ev.link} target="_blank" rel="noreferrer" className="ev-title">
+          <span>{ev.title || ev.publisherDomain || ev.domain || "Source Exhibit"}</span>
+          <IconExternal size={13} />
         </a>
 
-        <div className="evidence-meta">
-          <span className="mono">{ev.publisherDomain || ev.domain}</span>
-          {ev.sourceType && <span>· {ev.sourceType}</span>}
-          {ev.region && ev.region !== "Unknown" && <span>· {ev.region}</span>}
+        <div className="ev-meta">
+          <strong>{ev.publisherDomain || ev.domain}</strong>
+          {ev.sourceType ? ` · ${ev.sourceType}` : ""}
+          {ev.stance ? ` · ${ev.stance.toUpperCase()}` : ""}
         </div>
 
-        {ev.snippet && <p className="evidence-snippet">{ev.snippet}</p>}
-        {ev.stanceNote && <p className="evidence-note">Stance note: {ev.stanceNote}</p>}
+        {ev.snippet && <p className="ev-snippet">{ev.snippet}</p>}
+        {ev.stanceNote && <p className="caveat-line" style={{ margin: 0 }}>{ev.stanceNote}</p>}
 
-        {(ev.retrievalScore !== null && ev.retrievalScore !== undefined) && (
-          <div className="ev-rag-scores">
-            <span title="Hybrid Retrieval Rank Score">RRF: <b>{ev.retrievalScore.toFixed(2)}</b></span>
-            {ev.bm25Score !== null && ev.bm25Score !== undefined && (
-              <span title="BM25 Lexical Match">BM25: <b>{ev.bm25Score.toFixed(2)}</b></span>
-            )}
-            {ev.semanticScore !== null && ev.semanticScore !== undefined && (
-              <span title="Gemini Embedding Cosine Similarity">Vector: <b>{ev.semanticScore.toFixed(2)}</b></span>
-            )}
-            {ev.recencyScore !== null && ev.recencyScore !== undefined && (
-              <span title="Temporal Recency Decay">Recency: <b>{ev.recencyScore.toFixed(2)}</b></span>
-            )}
+        {ev.retrievalScore !== null && ev.retrievalScore !== undefined && (
+          <div className="ev-scores">
+            <span>RRF <b>{ev.retrievalScore.toFixed(2)}</b></span>
+            {ev.bm25Score !== null && ev.bm25Score !== undefined && <span>BM25 <b>{ev.bm25Score.toFixed(2)}</b></span>}
+            {ev.semanticScore !== null && ev.semanticScore !== undefined && <span>VEC <b>{ev.semanticScore.toFixed(2)}</b></span>}
+            {ev.recencyScore !== null && ev.recencyScore !== undefined && <span>AGE <b>{ev.recencyScore.toFixed(2)}</b></span>}
           </div>
         )}
       </div>
@@ -304,28 +282,25 @@ export default function VerdictReport({
   };
 
   return (
-    <article className={`verdict-report verdict-glow-${meta.cls}`}>
-      {/* Header Row */}
-      <div className="verdict-header">
-        <div className="verdict-title-group">
-          <div className={`verdict-badge ${meta.cls}`}>
-            <VerdictIcon size={16} />
-            <span>{meta.label}</span>
-          </div>
-          <span className="meta-pill">{(item.inputType || "text").toUpperCase()}</span>
+    <article className="dossier">
+      {/* Top Filing Strip */}
+      <div className="dossier-topbar">
+        <div className="dossier-id-group">
+          <span className="dossier-case-id">FILE #{caseId}</span>
+          <span className="meta-tag">{(item.inputType || "text").toUpperCase()}</span>
           {item.pipeline?.cacheHit && item.pipeline.cacheHit !== "none" && (
-            <span className="meta-pill cache">
+            <span className="meta-tag cache">
               {item.pipeline.cacheHit === "semantic"
-                ? `Semantic Cache (${Math.round((item.pipeline.cacheSimilarity || 0) * 100)}%)`
-                : "Exact Cache Hit"}
+                ? `Semantic Hit ${Math.round((item.pipeline.cacheSimilarity || 0) * 100)}%`
+                : "Exact Cache"}
             </span>
           )}
           {item.createdAt && (
-            <span className="verdict-time">
-              <IconClock size={13} />
+            <span>
               {new Date(item.createdAt).toLocaleString([], {
                 month: "short",
                 day: "numeric",
+                year: "numeric",
                 hour: "2-digit",
                 minute: "2-digit",
               })}
@@ -333,352 +308,317 @@ export default function VerdictReport({
           )}
         </div>
 
-        <div className="verdict-actions no-print">
-          <button type="button" className="icon-btn" onClick={handleCopyMarkdown} title="Copy Markdown Brief">
-            <IconCopy size={15} />
+        <div className="dossier-actions no-print">
+          <button type="button" className="act-btn" onClick={handleCopy} title="Copy Markdown Brief">
+            <IconCopy size={14} />
           </button>
-          <button type="button" className="icon-btn" onClick={handleDownloadJson} title="Download JSON Report">
-            <IconDownload size={15} />
+          <button type="button" className="act-btn" onClick={handleDownload} title="Download JSON">
+            <IconDownload size={14} />
           </button>
-          <button type="button" className="icon-btn" onClick={() => window.print()} title="Print Report">
-            <IconPrinter size={15} />
+          <button type="button" className="act-btn" onClick={() => window.print()} title="Print Dossier">
+            <IconPrinter size={14} />
           </button>
           {onDelete && item._id && (
-            <button
-              type="button"
-              className="icon-btn danger"
-              onClick={() => onDelete(item._id)}
-              title="Delete Report"
-            >
-              <IconTrash size={15} />
+            <button type="button" className="act-btn danger" onClick={() => onDelete(item._id)} title="Delete File">
+              <IconTrash size={14} />
             </button>
           )}
         </div>
       </div>
 
-      {/* Analyzed Claim */}
-      <div className="claim-banner">
-        <span className="claim-label">
-          {item.articleTitle ? `Article · ${item.articleTitle}` : "Analyzed Claim"}
-        </span>
-        <p className="claim-text">{item.claim}</p>
-        {item.sourceUrl && (
-          <a href={item.sourceUrl} target="_blank" rel="noreferrer" className="source-url-link">
-            {item.sourceUrl} <IconExternal size={12} />
-          </a>
-        )}
-      </div>
+      <div className="dossier-body">
+        {/* Pull-Quote Claim + Rubber Stamp Verdict */}
+        <div className="dossier-headline-row">
+          <div className="claim-quote-wrap">
+            <span className="quote-mark" aria-hidden="true">“</span>
+            <div className="claim-eyebrow">
+              {item.articleTitle ? `Article · ${item.articleTitle}` : "Submitted Statement Under Audit"}
+            </div>
+            <p className="claim-display">{item.claim}</p>
+            {item.sourceUrl && (
+              <a href={item.sourceUrl} target="_blank" rel="noreferrer" className="claim-url">
+                {item.sourceUrl} <IconExternal size={11} />
+              </a>
+            )}
+          </div>
 
-      {/* Core Metrics & Verdict Grid */}
-      <div className="verdict-hero-grid">
-        <div className="gauges-panel">
-          <RadialGauge
-            value={item.credibilityScore ?? 0}
-            label="Credibility"
-            sublabel="Claim truthfulness"
-            color={meta.color}
-          />
-          <RadialGauge
-            value={item.confidenceScore ?? (item.result === "Unverified" ? 20 : 72)}
-            label="Confidence"
-            sublabel="Evidence strength"
-            color="var(--indigo)"
-          />
+          <div className={`verdict-stamp ${meta.cls}`}>
+            <StampIcon size={15} />
+            <span>{meta.stamp}</span>
+          </div>
         </div>
 
-        <div className="assessment-panel">
-          <h4>Evidence-Grounded Assessment</h4>
-          {multiClaims ? (
-            <div className="multi-claim-summary">
-              <p className="verdict-explanation">
-                Analyzed <strong>{multiClaims.length}</strong> check-worthy claims extracted from this{" "}
-                {item.inputType === "url" ? "article" : "document"}. See each claim verdict below.
+        {/* Optical Calibration Dials + Findings Prose */}
+        <div className="dossier-hero-grid">
+          <div className="dials-column">
+            <OpticalDial
+              value={item.credibilityScore ?? 0}
+              label="Credibility"
+              sublabel="Truth score"
+              color={meta.color}
+            />
+            <OpticalDial
+              value={item.confidenceScore ?? (item.result === "Unverified" ? 20 : 72)}
+              label="Confidence"
+              sublabel="Evidence weight"
+              color="var(--prussian)"
+            />
+          </div>
+
+          <div>
+            <h4 className="eyebrow-label">Forensic Assessment</h4>
+            {multiClaims ? (
+              <p className="assessment-prose">
+                Extracted and independently examined <strong>{multiClaims.length}</strong> check-worthy claims from this{" "}
+                {item.inputType === "url" ? "news article" : "uploaded document"}.
               </p>
-            </div>
-          ) : (
-            <ExplanationWithCitations text={item.explanation} onJumpToSource={handleJump} />
-          )}
-
-          {item.counterNarrative && (
-            <div className="callout-box info">
-              <IconShield size={16} />
-              <div>
-                <strong>What verified sources report</strong>
-                <p>{item.counterNarrative}</p>
-              </div>
-            </div>
-          )}
-
-          {item.limitations && (
-            <p className="limitations-note">
-              <strong>Limitations:</strong> {item.limitations}
-            </p>
-          )}
-        </div>
-      </div>
-
-      {/* Dual-LLM Ensemble Consensus Strip */}
-      {item.consensus?.providers?.length > 0 && (
-        <div className="consensus-strip">
-          <div className="consensus-left">
-            <IconCpu size={15} />
-            <span className="consensus-title">Dual-LLM Ensemble</span>
-            <span className={`consensus-pill status-${item.consensus.status}`}>
-              {item.consensus.status === "agreed"
-                ? "Unanimous Agreement"
-                : item.consensus.status === "arbitrated"
-                ? "Arbitrated Consensus"
-                : item.consensus.status === "conflict"
-                ? "Provider Conflict"
-                : "Single Provider Fallback"}
-            </span>
-          </div>
-          <div className="provider-chips">
-            {item.consensus.providers.map((p, idx) => (
-              <div key={idx} className={`provider-chip ${p.status}`}>
-                <span className="p-name">{p.name}</span>
-                <span className={`p-verdict v-${String(p.verdict || "").toLowerCase()}`}>
-                  {p.verdict}
-                </span>
-                <span className="p-latency mono">{p.latencyMs}ms</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Stance Bar + 5-Factor Score Breakdown */}
-      {(item.scoreBreakdown || totalStance > 0) && (
-        <div className="analytics-split">
-          {item.scoreBreakdown && (
-            <div className="sub-card">
-              <h4>5-Factor Calibration Breakdown</h4>
-              <div className="factor-list">
-                {SCORE_LABELS.map(({ key, label, desc }) => {
-                  const val = item.scoreBreakdown[key] ?? 0;
-                  return (
-                    <div key={key} className="factor-row" title={desc}>
-                      <div className="factor-meta">
-                        <span>{label}</span>
-                        <strong className="mono">{val}/100</strong>
-                      </div>
-                      <div className="factor-track">
-                        <div
-                          className="factor-fill"
-                          style={{
-                            width: `${Math.min(100, Math.max(0, val))}%`,
-                            background:
-                              val >= 75 ? "var(--emerald)" : val >= 50 ? "var(--indigo)" : "var(--amber)",
-                          }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          <div className="sub-card">
-            <h4>Independent Source Stance</h4>
-            {totalStance > 0 ? (
-              <>
-                <div className="stance-bar">
-                  {stance.supports > 0 && (
-                    <div
-                      className="stance-seg supports"
-                      style={{ width: `${(stance.supports / totalStance) * 100}%` }}
-                      title={`Supports: ${stance.supports}`}
-                    />
-                  )}
-                  {stance.neutral > 0 && (
-                    <div
-                      className="stance-seg neutral"
-                      style={{ width: `${(stance.neutral / totalStance) * 100}%` }}
-                      title={`Neutral: ${stance.neutral}`}
-                    />
-                  )}
-                  {stance.refutes > 0 && (
-                    <div
-                      className="stance-seg refutes"
-                      style={{ width: `${(stance.refutes / totalStance) * 100}%` }}
-                      title={`Refutes: ${stance.refutes}`}
-                    />
-                  )}
-                </div>
-                <div className="stance-legend">
-                  <span><i className="dot supports" /> Supports: <b>{stance.supports}</b></span>
-                  <span><i className="dot neutral" /> Neutral: <b>{stance.neutral}</b></span>
-                  <span><i className="dot refutes" /> Refutes: <b>{stance.refutes}</b></span>
-                </div>
-              </>
             ) : (
-              <p className="muted-sm">No stance tallies recorded for this legacy report.</p>
+              <CitedProse text={item.explanation} onJump={handleJump} />
             )}
 
-            {/* Manipulation Risk Summary inside right card */}
-            <div className="risk-summary">
-              <div className="risk-header">
-                <span>Rhetoric / Manipulation Risk</span>
-                <span className={`risk-badge level-${item.riskLevel || "low"}`}>
-                  {(item.riskLevel || "low").toUpperCase()} · {item.riskScore ?? 0}/100
-                </span>
+            {item.counterNarrative && (
+              <div className="counter-note">
+                <IconShield size={16} />
+                <div>
+                  <strong>What Verified Sources Establish</strong>
+                  <p>{item.counterNarrative}</p>
+                </div>
               </div>
-              {item.manipulationSignals?.length > 0 ? (
-                <div className="signal-list">
-                  {item.manipulationSignals.map((sig, i) => (
-                    <div key={i} className={`signal-item sev-${sig.severity || "low"}`}>
-                      <div className="signal-top">
-                        <strong>{sig.label}</strong>
-                        <span>{sig.severity}</span>
+            )}
+
+            {item.limitations && (
+              <p className="caveat-line">Note: {item.limitations}</p>
+            )}
+          </div>
+        </div>
+
+        {/* Dual-LLM Ensemble Consensus */}
+        {item.consensus?.providers?.length > 0 && (
+          <div className="consensus-strip">
+            <div className="consensus-left">
+              <IconCpu size={14} />
+              <strong>Dual-LLM Arbitration</strong>
+              <span className={`consensus-badge status-${item.consensus.status}`}>
+                {item.consensus.status === "agreed"
+                  ? "Unanimous"
+                  : item.consensus.status === "arbitrated"
+                  ? "Arbitrated"
+                  : item.consensus.status === "conflict"
+                  ? "Conflict"
+                  : "Single Engine"}
+              </span>
+            </div>
+            <div className="provider-row">
+              {item.consensus.providers.map((p, i) => (
+                <div key={i} className="provider-card">
+                  <span>{p.name}</span>
+                  <span className={`p-verdict v-${String(p.verdict || "").toLowerCase()}`}>{p.verdict}</span>
+                  <span className="p-ms">{p.latencyMs}ms</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* 5-Factor Ledger + Stance & Rhetoric Audit */}
+        {(item.scoreBreakdown || totalStance > 0) && (
+          <div className="ledger-split">
+            {item.scoreBreakdown && (
+              <div className="ledger-box">
+                <h4 className="eyebrow-label">5-Factor Calibration Ledger</h4>
+                <div className="factor-stack">
+                  {FACTORS.map(({ key, label }) => {
+                    const val = item.scoreBreakdown[key] ?? 0;
+                    return (
+                      <div key={key}>
+                        <div className="factor-head">
+                          <span>{label}</span>
+                          <strong>{val}/100</strong>
+                        </div>
+                        <div className="factor-rail">
+                          <div
+                            className="factor-bar"
+                            style={{
+                              width: `${Math.min(100, Math.max(0, val))}%`,
+                              background:
+                                val >= 75 ? "var(--pine)" : val >= 50 ? "var(--prussian)" : "var(--vermilion)",
+                            }}
+                          />
+                        </div>
                       </div>
-                      {sig.excerpt && <code className="signal-excerpt">"{sig.excerpt}"</code>}
-                      {sig.reason && <p>{sig.reason}</p>}
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
+              </div>
+            )}
+
+            <div className="ledger-box">
+              <h4 className="eyebrow-label">Independent Publisher Stance</h4>
+              {totalStance > 0 ? (
+                <>
+                  <div className="stance-meter">
+                    {stance.supports > 0 && (
+                      <div className="stance-seg supports" style={{ width: `${(stance.supports / totalStance) * 100}%` }} />
+                    )}
+                    {stance.neutral > 0 && (
+                      <div className="stance-seg neutral" style={{ width: `${(stance.neutral / totalStance) * 100}%` }} />
+                    )}
+                    {stance.refutes > 0 && (
+                      <div className="stance-seg refutes" style={{ width: `${(stance.refutes / totalStance) * 100}%` }} />
+                    )}
+                  </div>
+                  <div className="stance-key">
+                    <span><i className="swatch supports" />Supports: {stance.supports}</span>
+                    <span><i className="swatch neutral" />Neutral: {stance.neutral}</span>
+                    <span><i className="swatch refutes" />Refutes: {stance.refutes}</span>
+                  </div>
+                </>
               ) : (
-                <p className="muted-sm">No sensationalism, false urgency, or conspiracy framing detected.</p>
+                <p className="muted-sm">No stance breakdown logged for this legacy file.</p>
               )}
-            </div>
-          </div>
-        </div>
-      )}
 
-      {/* Atomic Claim Breakdown */}
-      {item.claimBreakdown?.length > 0 && !multiClaims && (
-        <div className="sub-card">
-          <h4>Atomic Sub-Claim Verification</h4>
-          <div className="subclaim-grid">
-            {item.claimBreakdown.map((sc, i) => (
-              <div key={i} className="subclaim-row">
-                <span className={`subclaim-pill status-${sc.status}`}>{sc.status}</span>
-                <span>{sc.statement}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Multi-claim expansion for PDF/DOCX/URL reports */}
-      {multiClaims && (
-        <div className="multi-claims-list">
-          {multiClaims.map((sub, i) => {
-            const subMeta = VERDICT_META[sub.result] || VERDICT_META.Unverified;
-            return (
-              <div key={i} className="sub-card multi-item">
-                <div className="multi-item-head">
-                  <span className="ev-id">Claim {i + 1}</span>
-                  <span className={`verdict-badge sm ${subMeta.cls}`}>{sub.result}</span>
-                  <span className="mono muted-sm">{sub.credibilityScore ?? 0}/100</span>
+              <div className="rhetoric-section">
+                <div className="rhetoric-top">
+                  <span>Rhetoric Audit</span>
+                  <span className={`risk-tag level-${item.riskLevel || "low"}`}>
+                    {(item.riskLevel || "low").toUpperCase()} · {item.riskScore ?? 0}/100
+                  </span>
                 </div>
-                <p className="multi-statement">{sub.claim}</p>
-                <p className="muted-sm">{sub.explanation}</p>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Evidence Sources */}
-      {!compact && allEvidence.length > 0 && (
-        <div className="evidence-section">
-          {citedApproved.length > 0 && (
-            <div>
-              <h4 className="section-heading">
-                Approved & Cited Evidence ({citedApproved.length})
-              </h4>
-              <div className="evidence-grid">
-                {citedApproved.map((ev, i) => renderEvidenceCard(ev, i))}
+                {item.manipulationSignals?.length > 0 ? (
+                  <div className="signal-stack">
+                    {item.manipulationSignals.map((sig, i) => (
+                      <div key={i} className={`signal-note sev-${sig.severity || "low"}`}>
+                        <strong>{sig.label}</strong>
+                        {sig.excerpt && <div><code>“{sig.excerpt}”</code></div>}
+                        {sig.reason && <p>{sig.reason}</p>}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="muted-sm">Neutral phrasing — no clickbait, false urgency, or conspiracy framing detected.</p>
+                )}
               </div>
             </div>
-          )}
-
-          {uncitedApproved.length > 0 && (
-            <div style={{ marginTop: "18px" }}>
-              <h4 className="section-heading muted">
-                Additional Approved Sources Reviewed ({uncitedApproved.length})
-              </h4>
-              <div className="evidence-grid">
-                {uncitedApproved.map((ev, i) => renderEvidenceCard(ev, i))}
-              </div>
-            </div>
-          )}
-
-          {unapprovedCandidates.length > 0 && (
-            <div style={{ marginTop: "18px" }}>
-              <h4 className="section-heading muted">
-                Unapproved Search Candidates · Excluded From Verdict ({unapprovedCandidates.length})
-              </h4>
-              <div className="evidence-grid">
-                {unapprovedCandidates.map((ev, i) => renderEvidenceCard(ev, i))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Expandable RAG Pipeline Telemetry */}
-      {item.pipeline && (
-        <div className="telemetry-box no-print">
-          <button
-            type="button"
-            className="telemetry-toggle"
-            onClick={() => setShowTelemetry((v) => !v)}
-          >
-            <span>
-              <IconCpu size={14} /> RAG Pipeline Telemetry ·{" "}
-              <span className="mono">{item.pipeline.version || "v2"}</span> ·{" "}
-              <span className="mono">{item.pipeline.latencyMs ?? 0}ms</span> ·{" "}
-              <span className="mono">{item.pipeline.embeddingMode || "hybrid"}</span>
-            </span>
-            <IconChevronDown size={16} className={showTelemetry ? "rot-180" : ""} />
-          </button>
-          {showTelemetry && (
-            <div className="telemetry-body">
-              <div className="telemetry-stats">
-                <div><span>Candidates Scanned</span><strong className="mono">{item.pipeline.totalCandidatesScanned ?? 0}</strong></div>
-                <div><span>Approved Matched</span><strong className="mono">{item.pipeline.approvedMatched ?? 0}</strong></div>
-                <div><span>Distinct Publishers</span><strong className="mono">{item.pipeline.distinctPublishers ?? 0}</strong></div>
-                <div><span>Cache Mode</span><strong className="mono">{item.pipeline.cacheHit || "none"}</strong></div>
-              </div>
-              {item.pipeline.queriesRun?.length > 0 && (
-                <div className="queries-list">
-                  <span className="queries-label">Multi-Angle Queries Executed:</span>
-                  {item.pipeline.queriesRun.map((q, i) => (
-                    <code key={i} className="query-pill">{q}</code>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Reviewer Feedback Footer */}
-      {item._id && (
-        <div className="feedback-bar no-print">
-          <span className="muted-sm">Help calibrate TruthLens-AI — was this verdict well-supported?</span>
-          <div className="feedback-btns">
-            <button
-              type="button"
-              className={`fb-btn ${voted === "helpful" ? "active-yes" : ""}`}
-              onClick={() => handleVote("helpful")}
-              disabled={Boolean(voted)}
-            >
-              <IconThumbsUp size={13} /> Accurate ({feedbackCounts?.helpful ?? 0})
-            </button>
-            <button
-              type="button"
-              className={`fb-btn ${voted === "disputed" ? "active-no" : ""}`}
-              onClick={() => handleVote("disputed")}
-              disabled={Boolean(voted)}
-            >
-              <IconFlag size={13} /> Dispute ({feedbackCounts?.disputed ?? 0})
-            </button>
           </div>
-        </div>
-      )}
+        )}
+
+        {/* Atomic Sub-Claims */}
+        {item.claimBreakdown?.length > 0 && !multiClaims && (
+          <div>
+            <h4 className="eyebrow-label">Atomic Sub-Claim Check</h4>
+            <div className="subclaim-list">
+              {item.claimBreakdown.map((sc, i) => (
+                <div key={i} className="subclaim-item">
+                  <span className={`sc-badge status-${sc.status}`}>{sc.status}</span>
+                  <span>{sc.statement}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Multi-claim Expansion */}
+        {multiClaims && (
+          <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+            <h4 className="eyebrow-label">Extracted Claim Audit Log</h4>
+            {multiClaims.map((sub, i) => {
+              const sm = VERDICT_META[sub.result] || VERDICT_META.Unverified;
+              return (
+                <div key={i} className="multi-claim-card">
+                  <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "6px" }}>
+                    <span className="ev-code">CLAIM {i + 1}</span>
+                    <span className={`verdict-stamp sm ${sm.cls}`}>{sub.result}</span>
+                    <span className="mono muted-sm">{sub.credibilityScore ?? 0}/100</span>
+                  </div>
+                  <strong className="editorial" style={{ fontSize: "16px" }}>{sub.claim}</strong>
+                  <p>{sub.explanation}</p>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Evidence Exhibits */}
+        {allEvidence.length > 0 && (
+          <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+            {citedApproved.length > 0 && (
+              <div>
+                <h4 className="eyebrow-label">Cited Exhibits — Verified Registry ({citedApproved.length})</h4>
+                <div className="ev-grid">{citedApproved.map((ev, i) => renderExhibit(ev, i))}</div>
+              </div>
+            )}
+            {uncitedApproved.length > 0 && (
+              <div>
+                <h4 className="eyebrow-label">Additional Approved Exhibits Reviewed ({uncitedApproved.length})</h4>
+                <div className="ev-grid">{uncitedApproved.map((ev, i) => renderExhibit(ev, i))}</div>
+              </div>
+            )}
+            {unapprovedCandidates.length > 0 && (
+              <div>
+                <h4 className="eyebrow-label">Unapproved Search Hits · Excluded From Stamp ({unapprovedCandidates.length})</h4>
+                <div className="ev-grid">{unapprovedCandidates.map((ev, i) => renderExhibit(ev, i))}</div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Expandable RAG Telemetry */}
+        {item.pipeline && (
+          <div className="telemetry-drawer no-print">
+            <button type="button" className="telemetry-btn" onClick={() => setShowTelemetry((v) => !v)}>
+              <span>
+                <IconCpu size={13} />
+                PIPELINE TRACE · {item.pipeline.version || "v2"} · {item.pipeline.latencyMs ?? 0}ms ·{" "}
+                {item.pipeline.embeddingMode || "hybrid"}
+              </span>
+              <IconChevronDown size={15} className={showTelemetry ? "rot-180" : ""} />
+            </button>
+            {showTelemetry && (
+              <div className="telemetry-inner">
+                <div className="telemetry-grid">
+                  <div><span>Scanned</span><strong>{item.pipeline.totalCandidatesScanned ?? 0}</strong></div>
+                  <div><span>Approved</span><strong>{item.pipeline.approvedMatched ?? 0}</strong></div>
+                  <div><span>Publishers</span><strong>{item.pipeline.distinctPublishers ?? 0}</strong></div>
+                  <div><span>Cache</span><strong>{item.pipeline.cacheHit || "none"}</strong></div>
+                </div>
+                {item.pipeline.queriesRun?.length > 0 && (
+                  <div className="query-pills">
+                    <span className="eyebrow-label" style={{ margin: 0 }}>Queries Dispatched</span>
+                    {item.pipeline.queriesRun.map((q, i) => (
+                      <code key={i}>{q}</code>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Feedback Footer */}
+        {item._id && (
+          <div className="dossier-footer no-print">
+            <span>Reviewer audit — was this stamp rigorously supported by evidence?</span>
+            <div className="fb-group">
+              <button
+                type="button"
+                className={`fb-btn ${voted === "helpful" ? "voted-yes" : ""}`}
+                onClick={() => handleVote("helpful")}
+                disabled={Boolean(voted)}
+              >
+                <IconThumbsUp size={12} /> Accurate ({feedbackCounts?.helpful ?? 0})
+              </button>
+              <button
+                type="button"
+                className={`fb-btn ${voted === "disputed" ? "voted-no" : ""}`}
+                onClick={() => handleVote("disputed")}
+                disabled={Boolean(voted)}
+              >
+                <IconFlag size={12} /> Dispute ({feedbackCounts?.disputed ?? 0})
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
     </article>
   );
 }
